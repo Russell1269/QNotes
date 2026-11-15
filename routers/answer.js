@@ -1,17 +1,11 @@
 const express = require("express");
 const router = express.Router({ mergeParams: true });
-const mongoose = require("mongoose");
-const multer = require("multer");
-//database
-const Questions = require("../models/questionSchema");
-const QuestionAnswer = require("../models/questionAnswer");
-//middleware
 const {
   validateQuestionAnswer,
   isLoggedIn,
   isAuthor,
   handleUploadAndSizeCheck,
-  // handleUpload,
+  uploadFilesToCloudinary,
 } = require("../utils/middleware");
 const wrapAsync = require("../utils/wrapAsync");
 const {
@@ -21,8 +15,6 @@ const {
   vote,
   redirectAnswer,
 } = require("../controller/answer");
-const { storage } = require("../cloudconfig");
-const upload = multer({ storage: storage });
 
 router
   .route("/")
@@ -31,12 +23,20 @@ router
     isLoggedIn,
     handleUploadAndSizeCheck,
     validateQuestionAnswer,
+    uploadFilesToCloudinary,
     wrapAsync(postAnswer),
   );
 
 router
   .route("/:answerId")
-  .put(isLoggedIn, isAuthor, handleUploadAndSizeCheck, wrapAsync(editAnswer))
+  .put(
+    isLoggedIn,
+    isAuthor,
+    handleUploadAndSizeCheck,
+    validateQuestionAnswer,
+    uploadFilesToCloudinary,
+    wrapAsync(editAnswer),
+  )
   .delete(isLoggedIn, isAuthor, wrapAsync(deleteAnswer));
 
 router.route("/:answerId/vote").post(isLoggedIn, wrapAsync(vote));

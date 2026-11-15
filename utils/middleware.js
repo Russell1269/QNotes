@@ -4,7 +4,14 @@ const ExpressError = require("./ExpressError");
 const Question = require("../models/questionSchema");
 const Answer = require("../models/questionAnswer");
 const multer = require("multer");
-const { upload } = require("../cloudconfig");
+const {
+  MAX_IMAGE_SIZE,
+  MAX_PDF_SIZE,
+  isValidFileContent,
+  upload,
+  uploadCloudinary,
+  cleanupUploadedFiles,
+} = require("../config/upload");
 
 module.exports.validateQuestion = (req, res, next) => {
   const { error } = questionJoiSchema.validate(req.body, {
@@ -12,6 +19,7 @@ module.exports.validateQuestion = (req, res, next) => {
   });
   if (error) {
     const errMsg = error.details.map((el) => el.message).join(", ");
+    req.flash("error", errMsg);
     throw new ExpressError(400, errMsg);
   } else {
     next();
@@ -22,6 +30,7 @@ module.exports.validateQuestionAnswer = (req, res, next) => {
   let { error } = answerJoiSchema.validate(req.body);
   if (error) {
     const errMsg = error.details.map((el) => el.message).join(", ");
+    req.flash("error", errMsg);
     throw new ExpressError(400, errMsg);
   } else {
     next();
@@ -53,8 +62,12 @@ module.exports.saveRedirectUrl = (req, res, next) => {
 module.exports.isOwner = async (req, res, next) => {
   let { id } = req.params;
   let qdata = await Question.findById(id);
+  if (!qdata) {
+    req.flash("error", "Question not found.");
+    return next(new ExpressError(404, "Question not found."));
+  }
   if (
-    !qdata.owner._id.equals(res.locals.currentUser._id) &&
+    (!qdata.owner || !qdata.owner._id.equals(res.locals.currentUser._id)) &&
     req.user.role !== "admin"
   ) {
     req.flash("error", "You do not have permission to do that!");
@@ -66,13 +79,19 @@ module.exports.isOwner = async (req, res, next) => {
 module.exports.isAuthor = async (req, res, next) => {
   let { id, answerId } = req.params;
   let aData = await Answer.findById(answerId).populate("author");
+  if (!aData) {
+    req.flash("error", "Answer not found.");
+    return next(new ExpressError(404, "Answer not found."));
+  }
   if (
-    !aData.author._id.equals(res.locals.currentUser._id) &&
+    (!aData.author ||
+      !aData.author._id.equals(res.locals.currentUser._id)) &&
     req.user.role !== "admin"
   ) {
     req.flash("error", "You are not the author of this.");
     return res.redirect(`/question/${id}`);
   }
+  req.answer = aData;
   next();
 };
 
@@ -83,31 +102,6 @@ module.exports.isAdmin = async (req, res, next) => {
   req.flash("error", "You do not have permission to access this page!");
   res.redirect("/question");
 };
-
-//for max upload
-// module.exports.handleUpload = (req, res, next) => {
-//   const uploadFields = upload.fields([
-//     { name: "imageUrl", maxCount: 4 },
-//     { name: "fileUrl", maxCount: 1 },
-//   ]);
-
-//   uploadFields(req, res, (err) => {
-//     if (err) {
-//       const questionId = req.body.questionId;
-//       if (err instanceof multer.MulterError) {
-//         req.flash("error", err.message || "Try with lower sized file");
-//         return questionId
-//           ? res.redirect(`/question/${questionId}`)
-//           : res.redirect("/question");
-//       }
-//       req.flash("error", "Something went wrong.");
-//       return questionId
-//         ? res.redirect(`/question/${questionId}`)
-//         : res.redirect("/question");
-//     }
-//     next();
-//   });
-// };
 
 module.exports.isProfileComplete = (req, res, next) => {
   if (req.isAuthenticated()) {
@@ -127,43 +121,6 @@ module.exports.isProfileComplete = (req, res, next) => {
   next();
 };
 
-// module.exports.validateUploadSize = (req, res, next) => {
-//   const uploadFields = upload.fields([
-//     { name: "imageUrl", maxCount: 4 },
-//     { name: "fileUrl", maxCount: 1 },
-//   ]);
-
-//   uploadFields(req, res, (err) => {
-//     if (err) {
-//       req.flash("error", "Somthing error happend while you upload.");
-//       return res.redirect("back");
-//     }
-
-    
-//     const maxPdfSize = 5 * 1024 * 1024;  
-//     const maxImgSize = 15 * 1024 * 1024; 
-
-//     if (req.files && req.files["fileUrl"]) {
-//       const pdfFile = req.files["fileUrl"][0];
-//       if (pdfFile.size > maxPdfSize) {
-//         req.flash("error", "PDF file cross 5MB limits.");
-//         return res.redirect(`/question/${req.body.questionId}`); 
-//         // নোট: যদি নির্দিষ্ট আইডি থাকে তবে দিতে পারেন: res.redirect(`/question/${req.body.questionId}`);
-//       }
-//     }
-
-//     if (req.files && req.files["imageUrl"]) {
-//       for (let imgFile of req.files["imageUrl"]) {
-//         if (imgFile.size > maxImgSize) {
-//           req.flash("error", "image cross 15MB limit.");
-//           return res.redirect(`/question/${req.body.questionId}`);
-//         }
-//       }
-//     }
-//     next();
-//   });
-// };
-
 module.exports.handleUploadAndSizeCheck = (req, res, next) => {
   const uploadFields = upload.fields([
     { name: "imageUrl", maxCount: 4 },
@@ -171,37 +128,80 @@ module.exports.handleUploadAndSizeCheck = (req, res, next) => {
   ]);
 
   uploadFields(req, res, (err) => {
-    const questionId = req.body.questionId; 
-
     if (err) {
-      if (err instanceof multer.MulterError) {
-        req.flash("error", err.message || "Try with lower sized file");
-        return questionId ? res.redirect(`/question/${questionId}`) : res.redirect("/question");
-      }
-      req.flash("error", "Something went wrong during upload.");
-      return questionId ? res.redirect(`/question/${questionId}`) : res.redirect("/question");
+      const isUploadTooLarge =
+        err instanceof multer.MulterError &&
+        ["LIMIT_FILE_SIZE", "LIMIT_FIELD_VALUE", "LIMIT_PART_COUNT"].includes(
+          err.code,
+        );
+      const status = isUploadTooLarge
+        ? 413
+        : 400;
+      const message = isUploadTooLarge
+        ? err.code === "LIMIT_FILE_SIZE"
+          ? "Each image must be 15 MB or smaller; PDFs must be 5 MB or smaller."
+          : "The upload request exceeds allowed size or field limits."
+        : err.message || "Invalid upload.";
+      req.flash("error", message);
+      return next(new ExpressError(status, message));
     }
 
-   
-    const maxPdfSize = 5 * 1024 * 1024;  // 5MB
-    const maxImgSize = 15 * 1024 * 1024; // 15MB
-
-    if (req.files && req.files["fileUrl"] && req.files["fileUrl"][0]) {
-      const pdfFile = req.files["fileUrl"][0];
-      if (pdfFile.size > maxPdfSize) {
-        req.flash("error", "PDF file cross 5MB limits.");
-        return questionId ? res.redirect(`/question/${questionId}`) : res.redirect("/question");
-      }
-    }
-
-    if (req.files && req.files["imageUrl"]) {
-      for (let imgFile of req.files["imageUrl"]) {
-        if (imgFile.size > maxImgSize) {
-          req.flash("error", "Image cross 15MB limit.");
-          return questionId ? res.redirect(`/question/${questionId}`) : res.redirect("/question");
+    for (const [fieldName, files] of Object.entries(req.files || {})) {
+      for (const file of files) {
+        const maxSize = fieldName === "fileUrl" ? MAX_PDF_SIZE : MAX_IMAGE_SIZE;
+        if (file.size > maxSize) {
+          const message =
+            fieldName === "fileUrl"
+              ? "PDF files must be 5 MB or smaller."
+              : "Images must be 15 MB or smaller.";
+          req.flash("error", message);
+          return next(new ExpressError(413, message));
+        }
+        if (!isValidFileContent(file)) {
+          const message =
+            "The uploaded file is empty, malformed, or does not match its file type.";
+          req.flash("error", message);
+          return next(new ExpressError(400, message));
         }
       }
     }
+
     next();
   });
+};
+
+module.exports.uploadFilesToCloudinary = async (req, res, next) => {
+  req.uploadedAssets = [];
+  try {
+    for (const files of Object.values(req.files || {})) {
+      for (const file of files) {
+        const asset = await uploadCloudinary(file);
+        file.url = asset.url;
+        file.fileName = asset.fileName;
+        file.resourceType = asset.resourceType;
+        req.uploadedAssets.push(asset);
+      }
+    }
+    next();
+  } catch (error) {
+    try {
+      await cleanupUploadedFiles(req);
+    } catch (cleanupError) {
+      console.error("Cloudinary upload rollback failed:", cleanupError);
+      req.flash(
+        "error",
+        "Upload failed and temporary file cleanup was incomplete.",
+      );
+      return next(
+        new ExpressError(
+          500,
+          "Upload failed and temporary file cleanup was incomplete.",
+        ),
+      );
+    }
+
+    console.error("Cloudinary upload failed:", error);
+    req.flash("error", "File upload failed. Please try again.");
+    next(new ExpressError(502, "File upload failed. Please try again."));
+  }
 };

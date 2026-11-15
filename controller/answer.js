@@ -2,47 +2,72 @@ const mongoose = require("mongoose");
 const Questions = require("../models/questionSchema");
 const QuestionAnswer = require("../models/questionAnswer");
 const ExpressError = require("../utils/ExpressError");
-const { cloudinary } = require("../cloudconfig");
+const {
+  cleanupUploadedFiles,
+  deleteCloudinaryAssets,
+  getCloudinaryAssets,
+  getUploadedImages,
+  getUploadedPdf,
+  rollbackUploadedFiles,
+} = require("../config/upload");
 
 module.exports.postAnswer = async (req, res, next) => {
   const { id } = req.params;
   const { writtenAnswer } = req.body;
 
-  let finalImageObject = undefined;
-  let finalFileObject = undefined;
-
-  if (req.files && req.files["imageUrl"] && req.files["imageUrl"].length > 0) {
-    const urlsArray = req.files["imageUrl"].map((file) => file.path);
-    const firstFilename = req.files["imageUrl"][0].filename;
-    finalImageObject = {
-      url: urlsArray,
-      fileName: firstFilename,
-    };
-  }
-
-  if (req.files && req.files["fileUrl"] && req.files["fileUrl"][0]) {
-    finalFileObject = {
-      url: req.files["fileUrl"][0].path,
-      fileName: req.files["fileUrl"][0].filename,
-    };
-  }
-
   let newAnswer = new QuestionAnswer({
     question: id,
     writtenAnswer: writtenAnswer,
-    imageUrl: finalImageObject,
-    fileUrl: finalFileObject || undefined,
+    imageUrl: getUploadedImages(req),
+    fileUrl: getUploadedPdf(req),
+    author: req.user._id,
   });
-  let question = await Questions.findById(id);
+  let question;
+  try {
+    question = await Questions.findById(id);
+  } catch (error) {
+    await rollbackUploadedFiles(req, error);
+  }
   if (!question) {
     req.flash("error", "Question not found");
-    return res.redirect("/question");
+    await cleanupUploadedFiles(req);
+    throw new ExpressError(404, "Question not found.");
   }
   question.answers.push(newAnswer);
-  newAnswer.author = req.user._id;
-
-  await newAnswer.save();
-  await question.save();
+  let answerSaved = false;
+  try {
+    await newAnswer.save();
+    answerSaved = true;
+    await question.save();
+  } catch (error) {
+    req.flash("error", "The answer could not be saved.");
+    let databaseRollbackError;
+    if (answerSaved) {
+      try {
+        await QuestionAnswer.findByIdAndDelete(newAnswer._id);
+      } catch (rollbackError) {
+        console.error("Answer database rollback failed:", rollbackError);
+        databaseRollbackError = rollbackError;
+      }
+    }
+    try {
+      await cleanupUploadedFiles(req);
+    } catch (cleanupError) {
+      console.error("Uploaded file rollback failed:", cleanupError);
+      req.flash("error", "Uploaded file cleanup was incomplete.");
+      throw new ExpressError(
+        500,
+        "The answer could not be saved and uploaded file cleanup was incomplete.",
+      );
+    }
+    if (databaseRollbackError) {
+      throw new ExpressError(
+        500,
+        "The answer could not be saved and database cleanup was incomplete.",
+      );
+    }
+    throw error;
+  }
 
   req.flash("success", "Answer Added successfully");
   res.redirect(`/question/${id}`);
@@ -51,41 +76,49 @@ module.exports.postAnswer = async (req, res, next) => {
 module.exports.editAnswer = async (req, res, next) => {
   const { id, answerId } = req.params;
   if (!req.body || Object.keys(req.body).length === 0) {
+    await cleanupUploadedFiles(req);
     req.flash("error", "Something went wrong");
     throw new ExpressError(400, "send valid data.");
   }
   const { writtenAnswer } = req.body;
-  const updateData = {
-    writtenAnswer: writtenAnswer,
-  };
-
-  if (req.files && req.files["imageUrl"] && req.files["imageUrl"].length > 0) {
-    const urlsArray = req.files["imageUrl"].map((file) => file.path);
-    const firstFilename =
-      req.files["imageUrl"][0].filename || req.files["imageUrl"][0].public_id;
-
-    updateData.imageUrl = {
-      url: urlsArray,
-      fileName: firstFilename,
-    };
+  let answer;
+  try {
+    answer = req.answer || (await QuestionAnswer.findById(answerId));
+  } catch (error) {
+    await rollbackUploadedFiles(req, error);
   }
-  if (req.files && req.files["fileUrl"] && req.files["fileUrl"][0]) {
-    updateData.fileUrl = {
-      url: req.files["fileUrl"][0].path,
-      fileName:
-        req.files["fileUrl"][0].filename || req.files["fileUrl"][0].public_id,
-    };
-  }
-  const updatedAnswer = await QuestionAnswer.findByIdAndUpdate(
-    answerId,
-    updateData,
-    {
-      returnDocument: "after",
-    },
-  );
-  if (!updatedAnswer) {
+  if (!answer) {
+    await cleanupUploadedFiles(req);
     req.flash("error", "Answer not found.");
-    return res.redirect(`/question/${id}`);
+    throw new ExpressError(404, "Answer not found.");
+  }
+
+  const newImages = getUploadedImages(req);
+  const newPdf = getUploadedPdf(req);
+  const previousAssets = getCloudinaryAssets({
+    imageUrl: newImages ? answer.imageUrl : undefined,
+    fileUrl: newPdf ? answer.fileUrl : undefined,
+  });
+
+  answer.writtenAnswer = writtenAnswer;
+  if (newImages) answer.imageUrl = newImages;
+  if (newPdf) answer.fileUrl = newPdf;
+
+  try {
+    await answer.save();
+  } catch (error) {
+    await rollbackUploadedFiles(req, error);
+  }
+
+  try {
+    await deleteCloudinaryAssets(previousAssets);
+  } catch (error) {
+    console.error("Previous answer file cleanup failed:", error);
+    req.flash("error", "Answer updated, but previous files could not be removed.");
+    throw new ExpressError(
+      502,
+      "Answer updated, but previous files could not be removed.",
+    );
   }
   req.flash("success", "Upgradradtion successfull");
   res.redirect(`/question/${id}`);
@@ -94,24 +127,22 @@ module.exports.editAnswer = async (req, res, next) => {
 module.exports.deleteAnswer = async (req, res, next) => {
   let { id, answerId } = req.params;
 
-  if (!id && !answerId) {
+  if (!id || !answerId) {
     req.flash("error", "something went wrong");
-    return new ExpressError(400, "Something went wrong.");
+    throw new ExpressError(400, "Something went wrong.");
   }
-  const answer = await QuestionAnswer.findById(answerId);
+  const answer = req.answer || (await QuestionAnswer.findById(answerId));
   if (!answer) {
     req.flash("error", "Answer not found.");
-    return res.redirect(`/question/${id}`);
+    throw new ExpressError(404, "Answer not found.");
   }
 
-  if (answer.imageUrl && answer.imageUrl.fileName) {
-    await cloudinary.uploader.destroy(answer.imageUrl.fileName);
-  }
-  if (answer.fileUrl && answer.fileUrl.fileName) {
-    // পিডিএফ এর জন্য অবশ্যই resource_type: "raw" দিতে হবে
-    await cloudinary.uploader.destroy(answer.fileUrl.fileName, {
-      resource_type: "raw",
-    });
+  try {
+    await deleteCloudinaryAssets(getCloudinaryAssets(answer));
+  } catch (error) {
+    console.error("Answer file deletion failed:", error);
+    req.flash("error", "Answer files could not be removed.");
+    throw new ExpressError(502, "Answer files could not be removed.");
   }
 
   await Questions.findByIdAndUpdate(id, { $pull: { answers: answerId } }); //remove from the existing array

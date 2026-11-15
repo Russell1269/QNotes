@@ -1,0 +1,62 @@
+<% layout('LAYOUT/boilarplate') -%>
+
+<section class="container py-5">
+  <header class="mb-4">
+    <p class="site-kicker mb-2">
+      <a href="/departments" class="text-decoration-none">Departments</a>
+      <span aria-hidden="true"> / </span><%= department.name %>
+    </p>
+    <h1 class="h2 mb-2"><%= department.name %> question papers for students</h1>
+    <p class="text-muted mb-0">
+      Browse subjects registered under this department.
+      <span class="font-monospace"><%= department.slug %></span>
+    </p>
+  </header>
+
+  <dl class="hero-facts row row-cols-1 row-cols-sm-3 gx-4 gy-3 py-3 mb-4">
+    <div class="col">
+      <dt class="small text-muted">Subjects</dt>
+      <dd class="h4 mb-0"><%= subjects ? subjects.length : 0 %></dd>
+    </div>
+    <div class="col">
+      <dt class="small text-muted">Sorted by</dt>
+      <dd class="h4 mb-0">Name</dd>
+    </div>
+    <div class="col">
+      <dt class="small text-muted">Access</dt>
+      <dd class="h4 mb-0">Public</dd>
+    </div>
+  </dl>
+
+  <h2 class="visually-hidden">Available subjects</h2>
+  <% if (subjects && subjects.length > 0) { %>
+  <div class="d-grid gap-2">
+    <% subjects.forEach((sub) => { %>
+    <a class="card card--dept text-decoration-none" href="/departments/<%= department.slug %>/<%= sub.slug %>">
+      <div class="d-flex align-items-center gap-3 min-w-0">
+        <i class="bi bi-journal-bookmark fs-4 text-primary flex-shrink-0" aria-hidden="true"></i>
+        <div class="min-w-0">
+          <h3 class="h5 mb-1"><%= sub.name %></h3>
+          <p class="small text-muted text-break mb-0">
+            <span class="font-monospace"><%= sub.slug %></span>
+            <% if (sub.slugAliases && sub.slugAliases.length > 0) { %>
+            <span aria-hidden="true"> · </span>Also known as <%= sub.slugAliases.join(', ') %>
+            <% } %>
+          </p>
+        </div>
+      </div>
+      <span class="btn btn--secondary btn-sm">
+        Open <i class="bi bi-arrow-up-right ms-1" aria-hidden="true"></i>
+      </span>
+    </a>
+    <% }) %>
+  </div>
+  <% } else { %>
+  <div class="card p-4">
+    <h2 class="h5 mb-2">No subjects yet</h2>
+    <p class="text-muted mb-0">
+      No subjects are registered under <%= department.name %> yet.
+    </p>
+  </div>
+  <% } %>
+</section>

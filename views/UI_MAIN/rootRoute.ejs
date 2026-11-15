@@ -1,79 +1,224 @@
 <% layout('LAYOUT/boilarplate') -%>
 
-<div
-  class="jumbotron text-center text-white py-5 mb-5 shadow-sm rounded-3"
-style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);">
-  <h1 class="display-4 fw-bold">Welcome to QNotes</h1>
-  <p class="lead mt-3">
-    Find, view, and download previous year university question papers easily.
-  </p>
-  <hr class="my-4 bg-light" style="width: 100px; margin: 0 auto; height: 3px" />
-  <p>Dive straight into our repository or contribute to help your community.</p>
-  <div class="mt-4">
-    <a
-      class="btn btn-warning btn-lg me-3 fw-bold shadow-sm mb-2"
-      href="/question"
-      role="button"
-    >
-      <i class="bi bi-collection-play me-2"></i>Explore Repository
-    </a>
-    <a
-      class="btn btn-outline-light btn-lg fw-bold"
-      href="/question/new"
-      role="button"
-    >
-      <i class="bi bi-upload me-2"></i>Upload Question
-    </a>
-  </div>
-</div>
+<section class="site-hero" data-enter>
+  <div class="container">
+    <div class="site-hero__grid">
+      <div class="site-hero__content">
+        <p class="site-kicker">Academic intelligence for students</p>
+        <h1>Find and share academic resources in one place.</h1>
+        <p class="site-subtitle">
+          Browse available question papers, notes, and solutions by department, subject, or tag.
+        </p>
 
-<div class="container my-5">
-  <h2 class="text-center fw-bold mb-4">How QNotes Helps You</h2>
-  <div class="row g-4 text-center">
-    <div class="col-md-4">
-      <div class="card h-100 border-0 shadow-sm p-4">
-        <div class="card-body">
-          <div class="text-primary mb-3">
-            <i class="bi bi-search" style="font-size: 2.5rem"></i>
+        <div class="site-hero__actions">
+          <a class="site-button site-button--primary" href="/departments">
+            Explore repository
+          </a>
+          <a class="site-button site-button--ghost" href="/question/new">
+            Upload a paper
+          </a>
+        </div>
+
+        <div class="site-proof">
+          <div>
+            <strong>Search</strong>
+            <span>Find matching resources</span>
           </div>
-          <h5 class="card-title fw-bold">Easy Discovery</h5>
-          <p class="card-text text-muted">
-            Use the dedicated search feature in the navigation bar to pinpoint
-            specific course codes or topics instantly.
-          </p>
+          <div>
+            <strong>Review</strong>
+            <span>Open questions and answers</span>
+          </div>
+          <div>
+            <strong>Share</strong>
+            <span>Contribute useful material</span>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card h-100 border-0 shadow-sm p-4">
-        <div class="card-body">
-          <div class="text-success mb-3">
-            <i
-              class="bi bi-file-earmark-arrow-down"
-              style="font-size: 2.5rem"
-            ></i>
+
+      <div class="site-hero__visual" role="img" aria-label="Illustration of the QNotes archive interface">
+        <div class="dashboard-surface">
+          <div class="dashboard-header">
+            <span class="dot dot--green"></span>
+            <span class="dot dot--amber"></span>
+            <span class="dot dot--red"></span>
+            <span class="window-title">QNotes / Repository</span>
           </div>
-          <h5 class="card-title fw-bold">Instant Access</h5>
-          <p class="card-text text-muted">
-            View precise academic solutions and verified past exam papers
-            straight from your browser anytime, anywhere.
-          </p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card h-100 border-0 shadow-sm p-4">
-        <div class="card-body">
-          <div class="text-warning mb-3">
-            <i class="bi bi-people" style="font-size: 2.5rem"></i>
+
+          <div class="dashboard-body">
+            <aside class="dashboard-side">
+              <span class="sidebar-pill active">Departments</span>
+              <span class="sidebar-pill">Subjects</span>
+              <span class="sidebar-pill">Questions</span>
+              <span class="sidebar-pill">Solutions</span>
+            </aside>
+
+            <div class="dashboard-main">
+              <div class="panel-header">
+                <span class="panel-label">Question archive</span>
+                <span class="panel-badge">Preview</span>
+              </div>
+
+              <div class="paper-list">
+                <div class="paper-item">
+                  <div>
+                    <strong>Question paper</strong>
+                    <small>Example archive item</small>
+                  </div>
+                  <span class="status status--good">Paper</span>
+                </div>
+                <div class="paper-item">
+                  <div>
+                    <strong>Course notes</strong>
+                    <small>Example archive item</small>
+                  </div>
+                  <span class="status status--soft">Notes</span>
+                </div>
+                <div class="paper-item">
+                  <div>
+                    <strong>Worked solution</strong>
+                    <small>Example archive item</small>
+                  </div>
+                  <span class="status status--soft">Solution</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <h5 class="card-title fw-bold">Student Powered</h5>
-          <p class="card-text text-muted">
-            Be a contributor. Share your exam scripts, questions, and useful
-            notes to build a stronger academic foundation together.
-          </p>
         </div>
       </div>
     </div>
   </div>
+</section>
+
+<div class="site-main container">
+  <section class="site-section">
+    <div class="section-head">
+      <p class="section-kicker">What students get</p>
+      <h2>Everything your revision flow needs, in one workflow.</h2>
+    </div>
+
+    <div class="feature-grid">
+      <article class="feature-card">
+        <div class="feature-icon">01</div>
+        <h3>Faster discovery</h3>
+        <p>Search by department, subject, or tag to find matching materials.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-icon">02</div>
+        <h3>Better structure</h3>
+        <p>Question papers and solutions are organized by department and subject.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-icon">03</div>
+        <h3>Community knowledge</h3>
+        <p>Students can contribute papers, notes, and solutions for others to review.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="site-section site-section--split">
+    <div class="split-copy">
+      <p class="section-kicker">Built for the study flow</p>
+      <h2>One place for revision, reference, and contribution.</h2>
+      <ul class="check-list">
+        <li>Browse department and subject collections with clarity.</li>
+        <li>Review available files and answers alongside each question.</li>
+        <li>Contribute useful notes and papers to the archive.</li>
+      </ul>
+      <div class="mini-meta-row">
+        <span>Department filters</span>
+        <span>Session history</span>
+        <span>Resource contributions</span>
+      </div>
+    </div>
+
+    <div class="split-panel">
+      <div class="metric-card">
+        <span class="metric-card__label">Study flow</span>
+        <strong>Explore</strong>
+        <p>Browse available papers and open a question to review its details.</p>
+      </div>
+      <div class="tiny-stack">
+        <div class="tiny-card">
+          <span>Study path</span>
+          <strong>Find → review → revise</strong>
+        </div>
+        <div class="tiny-card tiny-card--accent">
+          <span>Upload workflow</span>
+          <strong>Share useful content</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="section-head">
+      <p class="section-kicker">Explore the archive</p>
+      <h2>Start with a department, subject, or question.</h2>
+    </div>
+
+    <div class="subject-grid">
+      <a class="subject-tile" href="/departments">
+        <span>Departments</span>
+        <small>Browse available department collections</small>
+      </a>
+      <!-- <a class="subject-tile" href="/departments">
+        <span>Subjects</span>
+        <small>Explore subjects within a department</small>
+      </a> -->
+      <a class="subject-tile" href="/question">
+        <span>Questions</span>
+        <small>Search for matching question papers</small>
+      </a>
+      <!-- <a class="subject-tile" href="/question">
+        <span>Solutions</span>
+        <small>Review answers shared with a question</small>
+      </a> -->
+    </div>
+  </section>
+
+  <section class="site-section site-section--timeline">
+    <div class="section-head">
+      <p class="section-kicker">How it works</p>
+      <h2>A clear path from search to confidence.</h2>
+    </div>
+
+    <div class="timeline">
+      <div class="timeline-step">
+        <span>01</span>
+        <div>
+          <h3>Search by course</h3>
+          <p>Search available material by tag, department, or subject.</p>
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <span>02</span>
+        <div>
+          <h3>Open and review</h3>
+          <p>Open a question record and review its details and available answers.</p>
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <span>03</span>
+        <div>
+          <h3>Build momentum</h3>
+          <p>Share useful resources with other students in the archive.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-cta">
+    <div>
+      <p class="section-kicker">Start exploring</p>
+      <h2>Turn scattered papers into a reliable revision system.</h2>
+    </div>
+    <div class="site-cta__actions">
+      <!-- <a class="site-button site-button--primary" href="/departments">Browse archive</a> -->
+      <a class="site-button site-button--primary" href="/question/new">Share a resource</a>
+    </div>
+  </section>
 </div>

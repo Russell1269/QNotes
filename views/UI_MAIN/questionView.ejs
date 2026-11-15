@@ -2,7 +2,7 @@
 
 
 <!-- Main Content Layout -->
-<main class="container my-5">
+<div class="container my-5">
   <div class="row g-4">
 
     <!-- Left Column: Broad Image Showcase & Download Action -->
@@ -10,19 +10,23 @@
       <div class="broad-image-container bg-white rounded-3 border p-3 shadow-sm">
 
         <!-- ১. প্রধান বা মেইন ইমেজ প্রিভিউয়ার -->
-        <div class="main-preview-box text-center mb-3 bg-light rounded-3 overflow-hidden border d-flex align-items-center justify-content-center" style="height: 380px;"> 
-  <a id="mainImageLink" href="<%= (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) ? question.imageUrl.url[0] : '#' %>" target="_blank"> 
-    <img id="mainQuestionImage" src="<%= (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) ? question.imageUrl.url[0] : 'https://unsplash.com' %>" class="img-fluid object-fit-contain h-100 w-100" alt="<%= question.title %> Preview"> 
-  </a> 
+        <div class="main-preview-box text-center mb-3 bg-light rounded-3 overflow-hidden border d-flex align-items-center justify-content-center">
+  <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) { %>
+  <a id="mainImageLink" href="<%= question.imageUrl.url[0] %>" target="_blank" rel="noopener noreferrer">
+    <img id="mainQuestionImage" src="<%= question.imageUrl.url[0] %>" class="img-fluid object-fit-contain h-100 w-100" alt="Preview for <%= question.title %>" decoding="async">
+  </a>
+  <% } else { %>
+  <div class="question-preview-empty" aria-hidden="true"><i class="bi bi-journal-text"></i></div>
+  <% } %>
 </div> 
 
 <!-- ২. মাল্টিপল ইমেজ থাম্বনেইল গ্যালারি (যদি একের অধিক ছবি থাকে) --> 
 <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 1) { %> 
   <div class="image-gallery-thumbnails d-flex gap-2 justify-content-center flex-wrap mb-4"> 
     <% question.imageUrl.url.forEach(function(imgUrl, index) { %> 
-      <div class="thumbnail-wrapper rounded border overflow-hidden <%= index === 0 ? 'border-primary border-2' : '' %>" style="width: 70px; height: 70px; cursor: pointer; transition: all 0.2s ease;"> 
-        <img src="<%= imgUrl %>" class="w-100 h-100 object-fit-cover q-thumb" onclick="changeMainImage(this)" alt="Thumbnail <%= index + 1 %>"> 
-      </div> 
+      <button type="button" class="thumbnail-wrapper btn p-0 rounded border overflow-hidden <%= index === 0 ? 'border-primary border-2' : '' %>" aria-label="Show question image <%= index + 1 %>" aria-pressed="<%= index === 0 %>" onclick="changeMainImage(this.querySelector('img'))">
+        <img src="<%= imgUrl %>" class="w-100 h-100 object-fit-cover q-thumb" alt="" aria-hidden="true" loading="lazy" decoding="async">
+      </button>
     <% }) %> 
   </div> 
 <% } %>
@@ -31,27 +35,29 @@
         <div class="download-area p-4 text-center border-top bg-light rounded-bottom-3 mx-n3 mb-n3">
           <% if (question.fileUrl && question.fileUrl.url) { %>
           <p class="text-muted small mb-3"><i class="bi bi-info-circle me-1"></i> Click below to get the official document file attachment (PDF/Doc).</p>
-          <a href="<%= question.fileUrl.url %>" target="_blank" class="btn btn-primary btn-lg px-5 shadow-sm w-100 w-sm-auto mb-3">
+          <a href="<%= question.fileUrl.url %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg px-5 shadow-sm question-action mb-3">
             <i class="bi bi-cloud-arrow-down-fill me-2"></i> Download Document
           </a>
           <% } else { %>
-          <button class="btn btn-secondary btn-lg px-5 disabled w-100 w-sm-auto mb-3">
+          <button type="button" class="btn btn-secondary btn-lg px-5 question-action mb-3" disabled>
             <i class="bi bi-file-earmark-x me-2"></i> No Document Attached
           </button>
           <% } %>
 
           <hr class="text-black-50 my-3">
-          <p class="text-muted small mb-2">Have you any solutions for this question? Please log in.</p>
-
           <% if (currentUser) { %>
-          <button type="button" class="btn btn-outline-success btn-md px-4 shadow-sm w-100 w-sm-auto fw-semibold" data-bs-toggle="modal" data-bs-target="#uploadContributionModal">
+          <p class="text-muted small mb-2">Have a solution? Share it with the community.</p>
+          <button type="button" class="btn btn-outline-success px-4 shadow-sm question-action fw-semibold" data-bs-toggle="modal" data-bs-target="#uploadContributionModal">
             <i class="bi bi-cloud-plus-fill me-2"></i> Upload your answer
           </button>
 
-          <button type="button" class="btn btn-sm btn-outline-danger px-2 border-0 shadow-none mt-2" onclick="openReportModal('<%= question._id %>', 'Question')" title="Report Question">
-            <i class="bi bi-exclamation-triangle"></i>
+          <button type="button" class="btn btn-sm btn-outline-danger px-2 border-0 shadow-none mt-2" onclick="openReportModal('<%= question._id %>', 'Question')" aria-label="Report question">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
             <span class="d-none d-sm-inline small">Report</span>
           </button>
+          <% } else { %>
+          <p class="text-muted small mb-2">Sign in to share a solution with the community.</p>
+          <a href="/login" class="btn btn-outline-success btn-sm">Log in to contribute</a>
           <% } %>
         </div>
       </div>
@@ -60,12 +66,12 @@
 
     <!-- পপ-আপ মডাল ফর্ম (Pop-up Modal Form) -->
     <div class="modal fade" id="uploadContributionModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content text-start">
           <!-- টেক্সট বামে রাখার জন্য text-start -->
 
           <div class="modal-header bg-dark text-white">
-            <h5 class="modal-title fw-bold" id="uploadModalLabel"><i class="bi bi-file-earmark-arrow-up me-2 text-success"></i>Add Your Answer</h5>
+            <h2 class="h5 modal-title fw-bold" id="uploadModalLabel"><i class="bi bi-file-earmark-arrow-up me-2 text-success" aria-hidden="true"></i>Add Your Answer</h2>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
 
@@ -78,22 +84,22 @@
               <div class="row g-3">
 
                 <div class="col-12">
-                  <label class="form-label fw-semibold">Written or Necessary Goods for Answer<span class="text-danger">*</span></label>
-                  <textarea type="text" class="form-control" name="writtenAnswer" placeholder="e.g: 1)a. jackfruit" required></textarea>
+                  <label class="form-label fw-semibold" for="writtenAnswer">Written answer <span class="text-danger" aria-hidden="true">*</span></label>
+                  <textarea id="writtenAnswer" class="form-control" name="writtenAnswer" placeholder="Write your answer or add instructions for reading it." required></textarea>
                   <div class="valid-feedback">Looks good!</div>
                   <div class="invalid-feedback">Please write your answer or direction for read answer.</div>
                 </div>
 
                 <div class="col-12">
-                  <label class="form-label fw-semibold">Answer Image<span class="text-danger">*</span></label>
-                  <input type="file" class="form-control" name="imageUrl" id="imageUrl" placeholder="https://example.com" required multiple>
+                  <label class="form-label fw-semibold" for="imageUrl">Answer images <span class="text-danger" aria-hidden="true">*</span></label>
+                  <input type="file" class="form-control" name="imageUrl" id="imageUrl" required multiple>
                   <div class="valid-feedback">Looks good!</div>
-                  <div class="invalid-feedback">upload photo</div>
+                  <div class="invalid-feedback">Please choose at least one answer image.</div>
                 </div>
 
                 <div class="col-12">
-                  <label class="form-label fw-semibold">PDF File</label>
-                  <input type="file" class="form-control" name="fileUrl" id="fileUrl" placeholder="google drive link">
+                  <label class="form-label fw-semibold" for="fileUrl">PDF file (optional)</label>
+                  <input type="file" class="form-control" name="fileUrl" id="fileUrl">
 
                 </div>
 
@@ -112,18 +118,21 @@
     <!-- Right Column: Question Details Context Info -->
     <div class="col-12 col-lg-4">
       <div class="card meta-card p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <span class="badge badge-subject px-3 py-2 rounded-pill fw-bold text-uppercase font-monospace">
-            <%= question.subject %>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <small class="text-muted text-break flex-grow-1">
+            Department: <%= question.department && question.department.name ? question.department.name : question.department %>
+          </small>
+          <span class="badge badge-subject text-wrap text-break text-start px-3 py-2 rounded-pill fw-bold text-uppercase font-monospace">
+            <%= question.subject && question.subject.name ? question.subject.name : question.subject %>
           </span>
           <% if(question.year) { %>
-          <span class="badge bg-dark px-2.5 py-1.5 font-monospace">
+          <span class="badge bg-dark px-2 py-1 font-monospace">
             <%= question.year %> <%= question.session ? `(${question.session})` : '' %>
           </span>
           <% } %>
         </div>
 
-        <h2 class="h4 fw-bold text-dark mb-3"><%= question.title %></h2>
+        <h1 class="h4 fw-bold text-dark text-break mb-3"><%= question.title %></h1>
         <hr class="text-black-50">
 
         <!-- Specific Metadata Grid -->
@@ -157,7 +166,7 @@
         <h6 class="fw-bold text-dark mb-2">Indexed Tags</h6>
         <div class="d-flex flex-wrap gap-1">
           <% question.tags.forEach(function(tag) { %>
-          <span class="badge tag-badge px-2 py-1.5 small">#<%= tag %></span>
+          <span class="badge tag-badge px-2 py-1 small">#<%= tag %></span>
           <% }) %>
         </div>
         <% } %>
@@ -184,8 +193,8 @@
     </div>
 
     <!-- questionView.ejs ফাইলের ভেতর নিচে এটি যুক্ত করুন -->
-    <div class="container mt-5">
-      <h3 class="fw-bold mb-4">Solutions</h3>
+    <div class="col-12 mt-5">
+      <h2 class="h3 fw-bold mb-4">Solutions</h2>
 
       <% if (question.answers && question.answers.length > 0) { %>
       <% question.answers.forEach(function(answer) { %>
@@ -193,34 +202,34 @@
         <div class="card-body">
           <!-- হেডার: লেখক এবং তারিখ -->
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="fw-bold text-primary mb-0">
+            <p class="h6 fw-bold text-primary mb-0">
               <%= answer.author ? answer.author.name : "Anonymous" %> <br>
               <span class="text-muted text-truncate fw-normal" style="font-size: 0.70rem;">
                 <%= answer.author ? answer.author.university : "N/A" %>
               </span>
-            </h6>
+            </p>
             <small class="text-muted"><%= new Date(answer.createdAt).toLocaleDateString() %></small>
           </div>
 
           <!-- ভিউ মোড কন্টেনার (স্বাভাবিক অবস্থায় এটি দেখা যাবে) -->
           <div id="view-mode-<%= answer._id %>">
-            <p class="card-text text-secondary small" style="white-space: pre-line;"><%= answer.writtenAnswer %></p>
+            <p class="card-text text-secondary small text-break" style="white-space: pre-line;"><%= answer.writtenAnswer %></p>
 
             <!-- === ১. ইমেজ গ্যালারি সেকশন (সিঙ্গেল এবং মাল্টিপল ইমেজ প্রফেশনাল সাপোর্ট) === -->
             <% if (answer.imageUrl && answer.imageUrl.url && answer.imageUrl.url.length > 0) { %>
             <div class="answer-gallery mt-3 mb-3">
               <!-- প্রধান বড় ছবি প্রিভিউ -->
-              <div class="main-ans-preview mb-2 bg-light border rounded-3 overflow-hidden text-center" style="max-height: 320px;">
-                <img id="mainAnsImg-<%= answer._id %>" src="<%= answer.imageUrl.url[0] %>" class="img-fluid object-fit-contain w-100" style="max-height: 320px;" alt="Solution Preview">
+              <div class="main-ans-preview mb-2 bg-light border rounded-3 overflow-hidden text-center">
+                <img id="mainAnsImg-<%= answer._id %>" src="<%= answer.imageUrl.url[0] %>" class="img-fluid object-fit-contain w-100" alt="Solution image for <%= question.title %>" loading="lazy" decoding="async">
               </div>
 
               <!-- যদি ১টির বেশি ছবি থাকে তবে নিচে ছোট থাম্বনেইল গ্রিড দেখাবে -->
               <% if (answer.imageUrl.url.length > 1) { %>
-              <div class="d-flex gap-1.5 flex-wrap">
+              <div class="d-flex gap-2 flex-wrap">
                 <% answer.imageUrl.url.forEach(function(imgUrl, idx) { %>
-                <div class="border rounded overflow-hidden <%= idx === 0 ? 'border-primary border-2' : '' %>" style="width: 55px; height: 55px; cursor: pointer;" onclick="changeAnsPreview(this, '<%= answer._id %>')">
-                  <img src="<%= imgUrl %>" class="w-100 h-100 object-fit-cover" alt="Thumb">
-                </div>
+                <button type="button" class="answer-thumbnail btn p-0 border rounded overflow-hidden <%= idx === 0 ? 'border-primary border-2' : '' %>" aria-label="Show solution image <%= idx + 1 %>" aria-pressed="<%= idx === 0 %>" onclick="changeAnsPreview(this, '<%= answer._id %>')">
+                  <img src="<%= imgUrl %>" class="w-100 h-100 object-fit-cover" alt="" aria-hidden="true" loading="lazy" decoding="async">
+                </button>
                 <% }) %>
               </div>
               <% } %>
@@ -231,19 +240,17 @@
             <div class="d-flex gap-2 align-items-center mt-3 flex-wrap">
               <!-- ভিউ ফুল স্ক্রিন বাটন (মেইন ইমেজের লাইভ লিঙ্কের জন্য) -->
               <% if (answer.imageUrl && answer.imageUrl.url && answer.imageUrl.url.length > 0) { %>
-              <a id="viewFullBtn-<%= answer._id %>" href="<%= answer.imageUrl.url[0] %>" target="_blank" class="btn btn-sm btn-outline-primary px-3 shadow-sm">
+              <a id="viewFullBtn-<%= answer._id %>" href="<%= answer.imageUrl.url[0] %>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary px-3 shadow-sm">
                 <i class="bi bi-eye me-1"></i> View Full Image
               </a>
               <% } %>
 
               <!-- === ২. পিডিএফ ফাইল ডাউনলোডের নতুন বাটন === -->
               <% if (answer.fileUrl && answer.fileUrl.url) { %>
-              <a href="<%= answer.fileUrl.url %>" target="_blank" class="btn btn-sm btn-outline-info px-3 shadow-sm text-dark fw-medium">
+              <a href="<%= answer.fileUrl.url %>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info px-3 shadow-sm text-dark fw-medium">
                 <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Download Solution PDF
               </a>
               <% } %>
-              <input type="hidden" name="questionId" value="<%= question._id %>">
-
               <!-- শুধুমাত্র অথর বা লগইন করা ইউজার নিজেরটা এডিট/ডিলিট করতে পারবে -->
               <% if (currentUser && currentUser._id.equals(answer.author._id)) { %>
               <button type="button" class="btn btn-sm btn-outline-warning px-3 shadow-sm" onclick="toggleEditMode('<%= answer._id %>')">
@@ -256,8 +263,8 @@
               <% } %>
 
               <% if (currentUser) { %>
-              <button type="button" class="btn btn-sm btn-outline-danger px-2 border-0 shadow-none" onclick="openReportModal('<%= answer._id %>', 'QuestionAnswer')" , title="Report Answer">
-                <i class="bi bi-exclamation-triangle"></i>
+              <button type="button" class="btn btn-sm btn-outline-danger px-2 border-0 shadow-none" onclick="openReportModal('<%= answer._id %>', 'QuestionAnswer')" aria-label="Report answer">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
                 <span class="d-none d-sm-inline small">Report</span>
               </button>
               <% } %>
@@ -267,12 +274,12 @@
           <!-- Helpful Voting Section (আগের মতোই থাকবে) -->
           <% if (currentUser) { %>
           <div class="mt-3 pt-2 border-top border-light d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div class="small text-muted">
+            <div class="small text-muted flex-grow-1">
               <% let yesCount = answer.upvotes ? answer.upvotes.length : 0; let noCount = answer.downvotes ? answer.downvotes.length : 0; let totalVotes = yesCount + noCount; let percentage = totalVotes > 0 ? Math.round((yesCount / totalVotes) * 100) : 0; %>
               <i class="bi bi-graph-up me-1"></i>
               <span id="vote-pct-<%= answer._id %>"><%= percentage %>%</span> users found this helpful <small class="text-black-50">(<span id="vote-total-<%= answer._id %>"><%= totalVotes %></span> votes)</small>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
               <span class="small text-secondary me-1">Did you find this answer helpful?</span>
               <button type="button" class="btn btn-sm <%= (currentUser && answer.upvotes && answer.upvotes.includes(currentUser._id)) ? 'btn-success' : 'btn-outline-success' %> px-3 rounded-pill shadow-none" id="btn-yes-<%= answer._id %>" onclick="submitVote('<%= question._id %>', '<%= answer._id %>', 'yes')"> <i class="bi bi-hand-thumbs-up me-1"></i> Yes </button>
               <button type="button" class="btn btn-sm <%= (currentUser && answer.downvotes && answer.downvotes.includes(currentUser._id)) ? 'btn-danger' : 'btn-outline-danger' %> px-3 rounded-pill shadow-none" id="btn-no-<%= answer._id %>" onclick="submitVote('<%= question._id %>', '<%= answer._id %>', 'no')"> <i class="bi bi-hand-thumbs-down me-1"></i> No </button>
@@ -283,21 +290,21 @@
           <!-- === ৩. এডিট মোড অন-পেজ ফর্ম (ফাইল আপলোডের জন্য টাইপ টেক্সট পরিবর্তন করে ফাইলে রূপান্তর) === -->
           <% if (currentUser && currentUser._id.equals(answer.author._id)) { %>
           <div id="edit-mode-<%= answer._id %>" class="d-none mt-3 p-3 bg-light rounded-3 border">
-            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-pencil-square me-1 text-warning"></i> Update Solution</h6>
+            <h3 class="h6 fw-bold text-dark mb-3"><i class="bi bi-pencil-square me-1 text-warning" aria-hidden="true"></i> Update Solution</h3>
             <!-- ফাইল আপলোডের সুবিধার্থে enctype এবং method পরিবর্তন করা হয়েছে -->
             <form action="/question/<%= question._id %>/answer/<%= answer._id %>?_method=PUT" method="POST" enctype="multipart/form-data">
               <div class="mb-3">
-                <label class="form-label text-muted small fw-bold">WRITTEN ANSWER</label>
-                <textarea name="writtenAnswer" class="form-control form-control-sm shadow-none" rows="4" required><%= answer.writtenAnswer %></textarea>
+                <label class="form-label text-muted small fw-bold" for="editAnswer-<%= answer._id %>">Written answer <span class="required-star" aria-hidden="true">*</span></label>
+                <textarea id="editAnswer-<%= answer._id %>" name="writtenAnswer" class="form-control form-control-sm shadow-none" rows="4" required><%= answer.writtenAnswer %></textarea>
               </div>
               <div class="mb-3">
-                <label class="form-label text-muted small fw-bold">UPDATE IMAGES (MULTIPLE ALLOWED)</label>
-                <input type="file" name="imageUrl" class="form-control form-control-sm shadow-none" multiple>
-                <small class="text-text-muted text-black-50" style="font-size: 0.70rem;">ফাঁকা রাখলে আগের ছবিগুলোই থাকবে।</small>
+                <label class="form-label text-muted small fw-bold" for="editAnswerImages-<%= answer._id %>">Update images (optional)</label>
+                <input id="editAnswerImages-<%= answer._id %>" type="file" name="imageUrl" class="form-control form-control-sm shadow-none" multiple>
+                <small class="text-muted">Leave empty to keep the current images.</small>
               </div>
               <div class="mb-3">
-                <label class="form-label text-muted small fw-bold">UPDATE FILE/PDF (OPTIONAL)</label>
-                <input type="file" name="fileUrl" class="form-control form-control-sm shadow-none">
+                <label class="form-label text-muted small fw-bold" for="editAnswerFile-<%= answer._id %>">Update file or PDF (optional)</label>
+                <input id="editAnswerFile-<%= answer._id %>" type="file" name="fileUrl" class="form-control form-control-sm shadow-none">
               </div>
               <div class="d-flex gap-2 justify-content-end">
                 <button type="button" class="btn btn-sm btn-secondary px-3" onclick="toggleEditMode('<%= answer._id %>')">Cancel</button>
@@ -317,10 +324,10 @@
 
       <!-- Global Report Modal Container -->
       <div class="modal fade" id="reportItemModal" tabindex="-1" aria-labelledby="reportModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
           <div class="modal-content border-0 shadow-lg rounded-3">
             <div class="modal-header bg-danger text-white">
-              <h5 class="modal-title fw-bold" id="reportModalLabel"><i class="bi bi-shield-fill-exclamation me-2"></i>Report Content</h5>
+              <h2 class="h5 modal-title fw-bold" id="reportModalLabel"><i class="bi bi-shield-fill-exclamation me-2" aria-hidden="true"></i>Report Content</h2>
               <button type="button" class="btn-close btn-close-white shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form action="/report" method="POST">
@@ -332,13 +339,13 @@
                 <p class="text-muted small">Please tell us why you are reporting this content. Our moderators will review it shortly.</p>
 
                 <div class="mb-3">
-                  <label class="form-label text-dark fw-semibold small">REASON FOR REPORT</label>
-                  <select name="reason" class="form-select form-select-sm shadow-none" required>
+                  <label class="form-label text-dark fw-semibold small" for="reportReason">Reason for report <span class="required-star" aria-hidden="true">*</span></label>
+                  <select id="reportReason" name="reason" class="form-select form-select-sm shadow-none" required>
                     <option value="" disabled selected>Select a reason...</option>
                     <option value="Spam or misleading">Spam or misleading</option>
                     <option value="Inappropriate/Abusive language/image/file">Inappropriate/Abusive language/image/file</option>
                     <option value="Wrong or incorrect solution">Wrong or incorrect solution</option>
-                    <option value="Question title dosen't match it's actual title">Question title dosen't match it's actual title</option>
+                    <option value="Question title dosen't match it's actual title">Question title does not match the document</option>
                     <option value="Plagiarism/Copied content">Plagiarism or Copyright issue</option>
                     <option value="AI copy">AI Copy-paste</option>
                     <option value="Other">Other (Specify in detail)</option>
@@ -354,4 +361,4 @@
         </div>
       </div>
     </div>
-</main>
+</div>

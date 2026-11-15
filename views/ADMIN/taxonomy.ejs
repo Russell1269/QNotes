@@ -1,0 +1,150 @@
+<% layout('LAYOUT/boilarplate') -%>
+
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">Departments & Subjects</h1>
+      <p class="text-muted mb-0">Manage the categories used by question uploads.</p>
+    </div>
+    <a href="/admin/dashboard" class="btn btn-outline-secondary">Back to dashboard</a>
+  </div>
+
+  <section id="departments" class="card border-0 shadow-sm mb-5">
+    <div class="card-header bg-white py-3">
+      <h2 class="h5 mb-0">Departments</h2>
+    </div>
+    <div class="card-body">
+      <form action="/admin/departments" method="POST" class="row g-2 mb-4">
+        <div class="col-sm-8 col-md-9">
+          <label for="newDepartment" class="visually-hidden">Department name</label>
+          <input id="newDepartment" name="name" class="form-control" maxlength="100" required placeholder="New department name">
+        </div>
+        <div class="col-sm-4 col-md-3">
+          <button type="submit" class="btn btn-primary w-100">Add department</button>
+        </div>
+      </form>
+
+      <% if (departments.length) { %>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <caption class="visually-hidden">Departments, linked subjects, question counts, and management actions</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Subjects</th>
+              <th scope="col">Questions</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% departments.forEach(function(department) { %>
+            <tr>
+              <td>
+                <form action="/admin/departments/<%= department._id %>?_method=PUT#departments" method="POST" class="d-flex gap-2">
+                  <input name="name" class="form-control form-control-sm" maxlength="100" value="<%= department.name %>" required aria-label="Department name">
+                  <button class="btn btn-sm btn-outline-primary" type="submit">Rename</button>
+                </form>
+              </td>
+              <td><%= department.subjectCount %></td>
+              <td><%= department.questionCount %></td>
+              <td class="text-end">
+                <% if (department.mergeCandidates.length) { %>
+                <form action="/admin/departments/<%= department._id %>/merge#departments" method="POST" class="d-inline-flex flex-wrap gap-1" onsubmit="return confirm('Merge this department and its subjects into the selected department?');">
+                  <select name="targetDepartmentId" class="form-select form-select-sm" required aria-label="Merge department into">
+                    <option value="">Merge into...</option>
+                    <% department.mergeCandidates.forEach(function(candidate) { %>
+                    <option value="<%= candidate._id %>"><%= candidate.name %></option>
+                    <% }) %>
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-outline-warning">Merge</button>
+                </form>
+                <% } %>
+                <form action="/admin/departments/<%= department._id %>?_method=DELETE#departments" method="POST" onsubmit="return confirm('Delete this department? It cannot be deleted while it contains subjects or questions.');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% } else { %>
+      <p class="text-muted mb-0">No departments yet. Departments are also created automatically when a question is submitted.</p>
+      <% } %>
+    </div>
+  </section>
+
+  <section id="subjects" class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+      <h2 class="h5 mb-0">Subjects</h2>
+    </div>
+    <div class="card-body">
+      <form action="/admin/subjects" method="POST" class="row g-2 mb-4">
+        <div class="col-md-5">
+          <label for="subjectDepartment" class="visually-hidden">Department</label>
+          <select id="subjectDepartment" name="department" class="form-select" required>
+            <option value="">Select department</option>
+            <% departments.forEach(function(department) { %>
+            <option value="<%= department._id %>"><%= department.name %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label for="newSubject" class="visually-hidden">Subject name</label>
+          <input id="newSubject" name="name" class="form-control" maxlength="100" required placeholder="New subject name">
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-primary w-100">Add subject</button>
+        </div>
+      </form>
+
+      <% if (subjects.length) { %>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <caption class="visually-hidden">Subjects, parent departments, question counts, and management actions</caption>
+          <thead>
+            <tr>
+              <th scope="col">Subject</th>
+              <th scope="col">Department</th>
+              <th scope="col">Questions</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% subjects.forEach(function(subject) { %>
+            <tr>
+              <td>
+                <form action="/admin/subjects/<%= subject._id %>?_method=PUT#subjects" method="POST" class="d-flex gap-2">
+                  <input name="name" class="form-control form-control-sm" maxlength="100" value="<%= subject.name %>" required aria-label="Subject name">
+                  <button class="btn btn-sm btn-outline-primary" type="submit">Rename</button>
+                </form>
+              </td>
+              <td><%= subject.department ? subject.department.name : 'Unassigned' %></td>
+              <td><%= subject.questionCount %></td>
+              <td class="text-end">
+                <% if (subject.mergeCandidates.length) { %>
+                <form action="/admin/subjects/<%= subject._id %>/merge#subjects" method="POST" class="d-inline-flex flex-wrap gap-1" onsubmit="return confirm('Merge this subject and its questions into the selected subject?');">
+                  <select name="targetSubjectId" class="form-select form-select-sm" required aria-label="Merge subject into">
+                    <option value="">Merge into...</option>
+                    <% subject.mergeCandidates.forEach(function(candidate) { %>
+                    <option value="<%= candidate._id %>"><%= candidate.name %></option>
+                    <% }) %>
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-outline-warning">Merge</button>
+                </form>
+                <% } %>
+                <form action="/admin/subjects/<%= subject._id %>?_method=DELETE#subjects" method="POST" onsubmit="return confirm('Delete this subject? It cannot be deleted while questions reference it.');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% } else { %>
+      <p class="text-muted mb-0">No subjects yet. Subjects are created automatically when a question is submitted.</p>
+      <% } %>
+    </div>
+  </section>
+</div>

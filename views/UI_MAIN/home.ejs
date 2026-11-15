@@ -1,39 +1,45 @@
 <% layout('LAYOUT/boilarplate') -%>
 
 <!-- Hero Header -->
-<header class="hero-section shadow-sm mb-5">
-  <div class="container text-center">
-    <h1 class="display-5 fw-bold">Academic Question Repository</h1>
-    <p class="lead opacity-75">Find, view, and download previous year question papers easily.</p>
+<header class="hero-section mb-5 py-5">
+  <div class="container">
+    <div>
+      <p class="site-kicker mb-2">Repository index</p>
+      <h1 class="h2 mb-2">Academic Question Repository</h1>
+      <p class="lead text-muted mb-0">Find, view, and download available question papers.</p>
+    </div>
   </div>
 </header>
 
 <!-- Main Content Container -->
-<main class="container mb-5">
+<div class="container mb-5">
   <div class="row g-4">
     <% if (questions && questions.length > 0) { %>
     <% questions.forEach(function(question) { %>
 
     <div class="col-12 col-md-6 col-lg-4 d-flex align-items-stretch mb-4">
-      <div class="card w-100 shadow-sm question-card tech-card rounded-4 overflow-hidden d-flex flex-column" style="transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);">
+      <div class="card w-100 question-card overflow-hidden d-flex flex-column">
 
         <div class="position-relative overflow-hidden" style="height: 150px;">
-          <img src="<%= (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) ? question.imageUrl.url[0] : 'https://unsplash.com' %>" class="card-img-top w-100 h-100 object-fit-cover" alt="Question Banner">
-          <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.05) 50%, rgba(15, 23, 42, 0.95) 100%);"></div>
+          <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) { %>
+          <img src="<%= question.imageUrl.url[0] %>" class="card-img-top w-100 h-100 object-fit-cover" alt="" loading="lazy" decoding="async">
+          <% } else { %>
+          <div class="question-cover-fallback" aria-hidden="true"><i class="bi bi-journal-text"></i></div>
+          <% } %>
+          <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(180deg, rgba(2,3,3,0.55) 0%, rgba(2,3,3,0.1) 55%, rgba(2,3,3,0.85) 100%);"></div>
 
-          <!-- Professional Exam Type & Batch Row Badge Layout -->
-          <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(180deg, rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0) 60%, rgba(1e, 29, 3b, 0.95) 100%);"></div>
+          <!-- Exam Type & Batch Row Badges -->
           <div class="position-absolute top-0 start-0 end-0 d-flex justify-content-between align-items-center w-100 px-3 pt-3" style="z-index: 5;">
             <!-- Exam Type Badge -->
             <% if (question.examType) { %>
-            <span class="badge text-white px-2.5 py-1.5 rounded-3 fw-bold text-uppercase border" style="font-size: 0.65rem; letter-spacing: 0.8px; background: rgba(15, 23, 42, 0.65) !important; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-color: rgba(255, 255, 255, 0.15) !important;">
-              <i class="bi bi-file-earmark-text me-1 text-warning"></i> <%= question.examType %>
+            <span class="badge px-2 py-1 fw-bold text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.8px;">
+              <i class="bi bi-file-earmark-text me-1"></i> <%= question.examType %>
             </span>
             <% } %>
 
             <!-- Batch Badge -->
             <% if (question.batch) { %>
-            <span class="badge text-white px-2.5 py-1.5 rounded-3 fw-bold border" style="font-size: 0.65rem; letter-spacing: 0.5px; background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important; border-color: rgba(14, 165, 233, 0.3) !important;">
+            <span class="badge px-2 py-1 fw-bold text-dark" style="font-size: 0.65rem; letter-spacing: 0.5px;">
               <i class="bi bi-layers-half me-1"></i><%= question.batch %>
             </span>
             <% } %>
@@ -46,18 +52,18 @@
           <!-- Subject & Calendar Metadata Segment -->
           <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
             <div class="min-w-0 flex-grow-1" style="max-width: 65%;">
-              <span class="badge bg-subject-pill text-cyan-accent border border-cyan-dim px-2.5 py-1.5 rounded-pill text-truncate fw-semibold d-inline-block w-100 text-start" title="<%= question.subject %>" style="font-size: 0.68rem; letter-spacing: 0.3px;">
-                <i class="bi bi-bookmark-star-fill me-1"></i><%= question.subject %>
+              <span class="badge bg-light text-primary text-truncate fw-semibold d-inline-block w-100 text-start" title="<%= [question.department && question.department.name, question.subject && question.subject.name].filter(Boolean).join(' / ') %>" style="font-size: 0.68rem; letter-spacing: 0.3px;">
+                <i class="bi bi-bookmark-star-fill me-1"></i><%= [question.department && question.department.name, question.subject && question.subject.name].filter(Boolean).join(' / ') %>
               </span>
             </div>
 
             <% if(question.year || question.session) { %>
-            <div class="d-flex align-items-center text-slate-muted gap-1 flex-shrink-0" style="font-size: 0.72rem;">
-              <i class="bi bi-calendar3 text-cyan-accent"></i>
+            <div class="d-flex align-items-center text-secondary gap-1 flex-shrink-0" style="font-size: 0.72rem;">
+              <i class="bi bi-calendar3 text-primary" aria-hidden="true"></i>
               <span class="fw-semibold text-white-75">
                 <%= question.year %>
                 <% if(question.session) { %>
-                <span class="text-slate-muted font-monospace" style="font-size: 0.65rem;">[<%= question.session %>]</span>
+                <span class="text-secondary font-monospace" style="font-size: 0.65rem;">[<%= question.session %>]</span>
                 <% } %>
               </span>
             </div>
@@ -65,14 +71,14 @@
           </div>
 
           <!-- Active Interactive Title Resource -->
-          <h5 class="card-title text-white fw-bold mb-2 text-truncate" title="<%= question.title %>" style="font-size: 1.15rem; letter-spacing: -0.3px;">
-            <a href="/question/<%= question._id %>" class="text-white text-decoration-none hover-cyan-text">
+          <h2 class="h5 card-title text-white fw-bold mb-2 text-truncate" title="<%= question.title %>" style="font-size: 1.15rem; letter-spacing: -0.3px;">
+            <a href="/question/<%= question._id %>" class="text-decoration-none">
               <%= question.title %>
             </a>
-          </h5>
+          </h2>
 
           <!-- Clean Text Summary Layout -->
-          <p class="card-text text-slate-muted small mb-4 overflow-hidden flex-grow-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.6; min-height: 3.2em;">
+          <p class="card-text text-secondary small mb-4 overflow-hidden flex-grow-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.6; min-height: 3.2em;">
             <%= question.description || 'No description provided for this academic archive resource.' %>
           </p>
 
@@ -80,7 +86,7 @@
           <% if (question.tags && question.tags.length > 0) { %>
           <div class="mb-4 text-truncate w-100">
             <% question.tags.forEach(function(tag) { %>
-            <span class="badge bg-tag-pill text-cyan-accent me-1 mb-1 p-1.5 px-2 rounded-2 font-monospace" style="font-size: 0.65rem;">#<%= tag %></span>
+            <span class="badge bg-tag-pill text-primary me-1 mb-1 p-2 px-2 rounded-2 font-monospace" style="font-size: 0.65rem;">#<%= tag %></span>
             <% }) %>
           </div>
           <% } else { %>
@@ -88,18 +94,18 @@
           <% } %>
 
           <!-- Bottom Profile Context & Button Actions Setup -->
-          <div class="mt-auto pt-3 border-top border-slate d-flex justify-content-between align-items-center">
+          <div class="mt-auto pt-3 border-top border-light d-flex justify-content-between align-items-center">
 
             <!-- Beautiful Contained Owner Badge Profile -->
             <div class="d-flex align-items-center bg-transparent min-w-0" style="max-width: 60%;">
-              <div class="me-2 text-secondary fs-4 d-flex align-items-center bg-avatar-frame border border-avatar p-1.5 rounded-circle shadow-inner">
-                <i class="bi bi-person-badge text-cyan-accent" style="font-size: 1rem;"></i>
+              <div class="me-2 text-secondary fs-4 d-flex align-items-center bg-light border p-2 rounded-circle shadow-inner">
+                <i class="bi bi-person-badge text-primary" style="font-size: 1rem;" aria-hidden="true"></i>
               </div>
               <div class="d-flex flex-column lh-sm min-w-0">
-                <span class="fw-bold text-white text-truncate" style="font-size: 0.78rem;" title="<%= question.owner ? question.owner.name : 'Anonymous' %>">
+                <span class="fw-bold text-dark text-truncate" style="font-size: 0.78rem;" title="<%= question.owner ? question.owner.name : 'Anonymous' %>">
                   <%= question.owner ? question.owner.name : 'Anonymous' %>
                 </span>
-                <span class="text-slate-muted text-truncate" style="font-size: 0.65rem;" title="<%= question.owner && question.owner.university ? question.owner.university : 'Global Campus' %>">
+                <span class="text-secondary text-truncate" style="font-size: 0.65rem;" title="<%= question.owner && question.owner.university ? question.owner.university : 'University not provided' %>">
                   <%= question.owner && question.owner.university ? question.owner.university : 'Global Campus' %>
                 </span>
               </div>
@@ -108,14 +114,14 @@
             <!-- Custom Control Action Buttons -->
             <div class="d-flex align-items-center gap-2 flex-shrink-0">
               <% if (question.fileUrl && question.fileUrl.url) { %>
-              <a href="<%= question.fileUrl.url %>" target="_blank" class="btn btn-download-circle rounded-circle d-flex align-items-center justify-content-center" title="Download Resource" style="width: 32px; height: 32px;">
-                <i class="bi bi-download" style="font-size: 0.85rem;"></i>
+              <a href="<%= question.fileUrl.url %>" target="_blank" rel="noopener noreferrer" class="btn btn-download-circle rounded-circle d-flex align-items-center justify-content-center" aria-label="Download document for <%= question.title %>">
+                <i class="bi bi-download" style="font-size: 0.85rem;" aria-hidden="true"></i>
               </a>
               <% } %>
 
               <!-- Refined Control View Button -->
-              <button data-bs-toggle="modal" data-bs-target="#modal-<%= question._id %>" class="btn btn-sm btn-action-cyan rounded-3 px-3 fw-bold shadow-sm transition-all" style="font-size: 0.75rem; padding-top: 6px; padding-bottom: 6px;">
-                Open <i class="bi bi-arrow-right-short ms-0.5"></i>
+              <button type="button" data-bs-toggle="modal" data-bs-target="#modal-<%= question._id %>" aria-controls="modal-<%= question._id %>" aria-haspopup="dialog" class="btn btn-sm btn-action-cyan rounded-3 px-3 fw-bold shadow-sm" style="font-size: 0.75rem; padding-top: 6px; padding-bottom: 6px;" aria-label="Open details for <%= question.title %>">
+                Open <i class="bi bi-arrow-right-short ms-1" aria-hidden="true"></i>
               </button>
             </div>
 
@@ -128,13 +134,13 @@
 
     <!-- Individual Detail Modal -->
     <!-- Modernized Modal Wrapper -->
-    <div class="modal fade" id="modal-<%= question._id %>" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal fade" id="modal-<%= question._id %>" tabindex="-1" aria-labelledby="modalTitle-<%= question._id %>" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content border-0 shadow-lg rounded-3">
 
           <!-- Header -->
           <div class="modal-header bg-white border-bottom-0 pt-4 px-4 pb-2">
-            <h5 class="modal-title fw-bold text-dark fs-4"><%= question.title %></h5>
+            <h2 class="modal-title fw-bold text-dark fs-4" id="modalTitle-<%= question._id %>"><%= question.title %></h2>
             <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
 
@@ -146,14 +152,18 @@
               <!-- Left Column: Media Preview (With Multiple Image Support) -->
               <div class="col-md-5 d-flex flex-column align-items-center justify-content-start">
                 <!-- বড় বা প্রধান ছবি (url অ্যারের প্রথম ছবি বা index 0 দেখানো হচ্ছে) -->
-                <img src="<%= (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) ? question.imageUrl.url[0] : 'https://unsplash.com' %>" class="img-fluid rounded-3 border w-100 object-fit-cover shadow-sm mb-2" alt="Banner" style="max-height: 220px;">
+                <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) { %>
+                <img src="<%= question.imageUrl.url[0] %>" class="img-fluid rounded-3 border w-100 object-fit-cover shadow-sm mb-2" alt="Preview for <%= question.title %>" style="max-height: 220px;" loading="lazy" decoding="async">
+                <% } else { %>
+                <div class="question-cover-fallback question-cover-fallback--modal mb-2" aria-hidden="true"><i class="bi bi-journal-text"></i></div>
+                <% } %>
 
                 <!-- বাকি ছবিগুলো ছোট আকারে দেখানোর জন্য লুপ (যদি url অ্যারেতে ১টির বেশি ছবি থাকে) -->
                 <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 1) { %>
                 <div class="d-flex gap-1 flex-wrap w-100 mt-1">
                   <% question.imageUrl.url.forEach(function(imgUrl) { %>
 
-                  <img src="<%= imgUrl %>" class="img-thumbnail" style="width: 50px; height: 50px; object-fit: cover; cursor: pointer;">
+                  <img src="<%= imgUrl %>" class="img-thumbnail" alt="" style="width: 50px; height: 50px; object-fit: cover;" loading="lazy" decoding="async">
 
                   <% }) %>
                 </div>
@@ -168,8 +178,8 @@
                 <div class="p-3 bg-light rounded-3 mb-3 border border-light">
                   <div class="row g-2 small">
                     <div class="col-6 mb-1">
-                      <span class="text-muted d-block" style="font-size: 0.75rem;">SUBJECT</span>
-                      <span class="fw-semibold text-primary"><i class="bi bi-book me-1"></i><%= question.subject %></span>
+                      <span class="text-muted d-block" style="font-size: 0.75rem;">DEPARTMENT / SUBJECT</span>
+                      <span class="fw-semibold text-primary"><i class="bi bi-book me-1"></i><%= [question.department && question.department.name, question.subject && question.subject.name].filter(Boolean).join(' / ') %></span>
                     </div>
                     <div class="col-6 mb-1">
                       <span class="text-muted d-block" style="font-size: 0.75rem;">YEAR & SESSION</span>
@@ -210,9 +220,9 @@
             <!-- Right Side: Standard Navigation Actions -->
             <div class="d-flex gap-2">
               <button type="button" class="btn btn-secondary btn-sm px-3 shadow-sm" data-bs-dismiss="modal">Close</button>
-              <% if (question.fileUrl) { %>
-              <a href="/question/<%= question._id %>" target="_blank" class="btn btn-primary btn-sm px-4 fw-medium shadow-sm">
-                <i class="bi bi-cloud-arrow-down-fill me-1"></i> Open Attachment
+              <% if (question.fileUrl && question.fileUrl.url || question.imageUrl && question.imageUrl.url) { %>
+              <a href="/question/<%= question._id %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm px-4 fw-medium shadow-sm">
+                <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Open Question
               </a>
               <% } %>
             </div>
@@ -229,9 +239,9 @@
     <!-- Empty State Container -->
     <div class="col-12 text-center py-5">
       <i class="bi bi-folder-x display-1 text-muted"></i>
-      <h3 class="mt-3 text-secondary">No Questions Found</h3>
-      <p class="text-muted">Get started by creating or importing sample items into your collection.</p>
+      <h2 class="h3 mt-3 text-secondary">No Questions Found</h2>
+      <p class="text-muted">No questions are available for this search.</p>
     </div>
     <% } %>
   </div>
-</main>
+</div>

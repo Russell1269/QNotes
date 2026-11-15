@@ -7,9 +7,6 @@ const express = require("express");
 const session = require("express-session");
 const MongoStore = require("connect-mongo").default;
 const flash = require("@stz184/connect-flash");
-const User = require("./models/user");
-const passportLocalMongoose = require("passport-local-mongoose");
-// User.plugin(passportLocalMongoose);
 const mongoose = require("mongoose");
 const dns = require("node:dns");
 const ejs = require("ejs");
@@ -17,7 +14,7 @@ const path = require("path");
 const methodOverride = require("method-override");
 const engine = require("ejs-mate");
 const cookieParser = require("cookie-parser");
-
+const morgan = require("morgan");
 //dns server configaration
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
@@ -28,24 +25,28 @@ const passport = require("./utils/passportConfig");
 //router
 const question = require("./routers/question");
 const answer = require("./routers/answer");
+const department = require("./routers/department");
 const auth = require("./routers/auth");
 const report = require("./routers/report");
 const adminRouter = require("./routers/admin");
 const aiRouter = require("./routers/ai");
-
+const departmentRouter = require("./routers/department");
 //app-configaration
 const app = express();
 const port = process.env.PORT || 8080;
 const dbUrl = process.env.ATLAS_DB_URL;
 const localUrl = "mongodb://127.0.0.1:27017/qnotes";
+const databaseUrl = dbUrl || localUrl;
+
+//temp
+const Department = require("./models/Department");
+const Subject = require("./models/subject");
+const { index: questionIndex } = require("./controller/question");
+const Question = require("./models/questionSchema");
 
 app.engine("ejs", engine);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
-
-const questionJoiSchema = require("./schema");
-const { request } = require("http");
-const { error } = require("console");
 
 //middleware
 const {
@@ -53,6 +54,7 @@ const {
   saveRedirectUrl,
   isProfileComplete,
 } = require("./utils/middleware");
+const { find } = require("./models/user");
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(methodOverride("_method"));
@@ -70,7 +72,7 @@ const sessionOption = {
     httpOnly: true,
   },
   store: MongoStore.create({
-    mongoUrl: dbUrl,
+    mongoUrl: databaseUrl,
     crypto: {
       secret: process.env.SESSION_SECRECT,
     },
@@ -93,30 +95,42 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(morgan("dev"));
+
 //routes -handle
 app.use("/", auth);
 app.use("/ai", aiRouter);
+app.use("/departments", department);
 app.use("/question", isProfileComplete, question);
 app.use("/report", report);
 app.use("/admin", adminRouter);
+app.use("/api", departmentRouter);
 app.use("/question/:id/answer", answer);
 
 //cornjobs
-app.get('/api/execute-cron-task', (req, res) => {
-    try {
-        console.log("Cron job running successfully at: ", new Date().toLocaleString());
-        res.status(200).json({ 
-            success: true, 
-            message: "Cron task executed successfully!" 
-        });
-    } catch (error) {
-        console.error("Cron job failed:", error);
-        res.status(500).json({ success: false, error: error.message });
-    }
+app.get("/api/execute-cron-task", (req, res) => {
+  try {
+    console.log(
+      "Cron job running successfully at: ",
+      new Date().toLocaleString(),
+    );
+    res.status(200).json({
+      success: true,
+      message: "Cron task executed successfully!",
+    });
+  } catch (error) {
+    console.error("Cron job failed:", error);
+    res.status(500).json({ success: false, error: error.message });
+  }
 });
 
 app.get("/", (req, res, next) => {
   res.render("UI_MAIN/rootRoute");
+});
+
+//terms and conditions
+app.get("/terms-and-conditions", (req, res) => {
+  res.render("UI_MAIN/termsAndConditions");
 });
 
 app.all(/(.*)/, (req, res, next) => {
@@ -134,7 +148,7 @@ app.use((err, req, res, next) => {
 });
 
 async function main() {
-  await mongoose.connect(dbUrl);
+  await mongoose.connect(databaseUrl);
 }
 
 main()

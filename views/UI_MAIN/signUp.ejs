@@ -4,7 +4,7 @@
   <div class="auth-card">
     <!-- Header -->
     <div class="text-center mb-4">
-      <h2 class="auth-title mb-1">Create your QNotes profile</h2>
+      <h1 class="h2 auth-title mb-1">Create your QNotes profile</h1>
       <p class="auth-subtitle">
         Keep your university lectures and research organized
       </p>
@@ -24,7 +24,7 @@
           autocomplete="name"
         />
         <label for="name"
-          ><i class="fa-regular fa-id-card me-2"></i>Full Name</label
+          ><i class="bi bi-person-vcard me-2" aria-hidden="true"></i>Full name <span class="required-star" aria-hidden="true">*</span></label
         >
         <div class="invalid-feedback">Please enter your full name.</div>
       </div>
@@ -40,7 +40,7 @@
           required
         />
         <label for="university"
-          ><i class="fa-solid fa-graduation-cap me-2"></i>University Name</label
+          ><i class="bi bi-mortarboard-fill me-2" aria-hidden="true"></i>University name <span class="required-star" aria-hidden="true">*</span></label
         >
         <div class="invalid-feedback">Please provide your university name.</div>
       </div>
@@ -57,7 +57,7 @@
           autocomplete="username"
         />
         <label for="username"
-          ><i class="fa-regular fa-user me-2"></i>Username</label
+          ><i class="bi bi-person me-2" aria-hidden="true"></i>Username <span class="required-star" aria-hidden="true">*</span></label
         >
         <div class="invalid-feedback">
           Please choose a unique identifier handle.
@@ -76,7 +76,7 @@
           autocomplete="email"
         />
         <label for="email"
-          ><i class="fa-regular fa-envelope me-2"></i>Email Address</label
+          ><i class="bi bi-envelope me-2" aria-hidden="true"></i>Email address <span class="required-star" aria-hidden="true">*</span></label
         >
         <div class="invalid-feedback">
           Please enter a valid active email connection.
@@ -96,7 +96,7 @@
           autocomplete="new-password"
         />
         <label for="password"
-          ><i class="fa-solid fa-lock me-2"></i>Password</label
+          ><i class="bi bi-lock-fill me-2" aria-hidden="true"></i>Password <span class="required-star" aria-hidden="true">*</span></label
         >
         <div class="invalid-feedback">
           Security password needs a 6 character threshold limit.
@@ -115,7 +115,9 @@
           >
             <svg
               class="me-2"
-              xmlns="http://w3.org"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+              focusable="false"
               width="18"
               height="18"
               viewBox="0 0 24 24"

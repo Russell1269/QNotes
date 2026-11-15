@@ -2,80 +2,101 @@ function requestAiSolution() {
   const promptInput = document.getElementById("aiInputPrompt");
   const chatBody = document.getElementById("aiChatBody");
   const submitBtn = document.getElementById("aiSubmitBtn");
-  
+
+  if (!promptInput || !chatBody || !submitBtn) {
+    console.error("AI chat controls are missing from the page.");
+    return;
+  }
+
   const questionText = promptInput.value.trim();
-  if (!questionText) return;
-  
-  // ১. ইউজারের টেক্সট চ্যাটবক্সে পুশ করা
-  chatBody.innerHTML += `
-    <div class="bg-danger bg-opacity-10 p-2 rounded mb-2 text-end text-dark ms-auto" style="max-width: 85%; width: fit-content;">
-      ${questionText}
-    </div>
-  `;
-  
-  // লোডিং ইন্ডিকেটর শো করা
-  const loadingId = "loader-" + Date.now();
-  chatBody.innerHTML += `
-    <div id="${loadingId}" class="bg-white p-2 rounded shadow-sm border mb-2 text-secondary">
-      <span class="spinner-border spinner-border-sm text-danger me-1"></span> Thinking...
-    </div>
-  `;
-  
-  promptInput.value = ""; // ইনপুট ক্লিয়ার
-  chatBody.scrollTop = chatBody.scrollHeight; // স্ক্রোল নিচে নামানো
-  
-  // ইনপুট এবং বাটন ডিজেবল করা প্রোসেসিং চলাকালীন
+  if (!questionText) {
+    promptInput.focus();
+    return;
+  }
+
+  const userMessage = document.createElement("div");
+  userMessage.className =
+    "bg-danger bg-opacity-10 p-2 rounded mb-2 text-end text-dark ms-auto ai-chat-message";
+  userMessage.textContent = questionText;
+  chatBody.appendChild(userMessage);
+
+  const loadingId = `loader-${Date.now()}`;
+  const loadingMessage = document.createElement("div");
+  loadingMessage.id = loadingId;
+  loadingMessage.className =
+    "bg-white p-2 rounded shadow-sm border mb-2 text-secondary d-flex align-items-center gap-2 ai-chat-message";
+  loadingMessage.setAttribute("role", "status");
+
+  const spinner = document.createElement("span");
+  spinner.className = "spinner-border spinner-border-sm text-danger";
+  spinner.setAttribute("aria-hidden", "true");
+  loadingMessage.append(spinner, document.createTextNode("Thinking..."));
+  chatBody.appendChild(loadingMessage);
+
+  promptInput.value = "";
   promptInput.disabled = true;
   submitBtn.disabled = true;
+  chatBody.setAttribute("aria-busy", "true");
+  chatBody.scrollTop = chatBody.scrollHeight;
 
-  // ২. আপনার তৈরি করা এক্সপ্রেস এআই রুটে Fetch রিকোয়েস্ট পাঠানো
   fetch("/ai/ai-solve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: questionText })
+    body: JSON.stringify({ prompt: questionText }),
   })
-  .then(res => {
-    // লগইন চেক হ্যান্ডেল করা
-    if (res.redirected && res.url.includes('/login')) {
-      alert("Please login first to chat with AI!");
-      window.location.href = '/login';
-      return;
-    }
-    return res.json();
-  })
-  .then(data => {
-    // লোডিং ইন্ডিকেটরটি মুছে ফেলা
-    const loader = document.getElementById(loadingId);
-    if (loader) loader.remove();
-    
-    if (data && data.success) {
-      // ৩. এআই এর আসল উত্তর চ্যাটবক্সে রেন্ডার করা (white-space লাইনের ব্রেকিং প্রিজার্ভ করার জন্য)
-      chatBody.innerHTML += `
-        <div class="bg-white p-2 rounded shadow-sm border mb-2 text-dark" style="white-space: pre-line; line-height: 1.5;">
-          ${data.answer}
-        </div>
-      `;
-    } else {
-      chatBody.innerHTML += `<div class="bg-warning bg-opacity-10 p-2 rounded mb-2 text-danger">Error: ${data.message}</div>`;
-    }
-    
-    // ইনপুট রিলিজ করা
-    promptInput.disabled = false;
-    submitBtn.disabled = false;
-    chatBody.scrollTop = chatBody.scrollHeight;
-  })
-  .catch(err => {
-    console.error("AI Client Fail:", err);
-    const loader = document.getElementById(loadingId);
-    if (loader) loader.remove();
-    promptInput.disabled = false;
-    submitBtn.disabled = false;
-  });
+    .then((response) => {
+      if (response.redirected && response.url.includes("/login")) {
+        alert("Please log in first to chat with AI.");
+        window.location.href = "/login";
+        return null;
+      }
+
+      if (!response.ok) {
+        throw new Error(`AI request failed with status ${response.status}.`);
+      }
+
+      return response.json();
+    })
+    .then((data) => {
+      loadingMessage.remove();
+      if (data === null) return;
+
+      const responseMessage = document.createElement("div");
+      if (data && data.success) {
+        responseMessage.className =
+          "bg-white p-2 rounded shadow-sm border mb-2 text-dark ai-chat-message";
+        responseMessage.textContent = String(data.answer ?? "");
+      } else {
+        responseMessage.className =
+          "bg-warning bg-opacity-10 p-2 rounded mb-2 text-danger ai-chat-message";
+        responseMessage.textContent = `Error: ${String(
+          data && data.message ? data.message : "The request could not be completed.",
+        )}`;
+      }
+      chatBody.appendChild(responseMessage);
+    })
+    .catch((error) => {
+      console.error("AI client request failed:", error);
+      loadingMessage.remove();
+
+      const errorMessage = document.createElement("div");
+      errorMessage.className =
+        "bg-warning bg-opacity-10 p-2 rounded mb-2 text-danger ai-chat-message";
+      errorMessage.textContent =
+        "We couldn't get a response. Please try again.";
+      chatBody.appendChild(errorMessage);
+    })
+    .finally(() => {
+      promptInput.disabled = false;
+      submitBtn.disabled = false;
+      chatBody.removeAttribute("aria-busy");
+      chatBody.scrollTop = chatBody.scrollHeight;
+    });
 }
 
-// এন্টার বাটন চাপলে যাতে অটোমেটিক চ্যাট সাবমিট হয় তার লিসেনার
-document.getElementById("aiInputPrompt")?.addEventListener("keypress", function(e) {
-  if (e.key === "Enter") {
+document.getElementById("aiInputPrompt")?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
     requestAiSolution();
   }
 });

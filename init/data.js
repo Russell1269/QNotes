@@ -1,40 +1,50 @@
-module.exports = [
-  {
-    title: "Data Structures Final Exam",
-    description:
-      "University CSE department question paper on linked lists, trees, and sorting algorithms.",
-    subject: "Data Structures",
-    year: 2024,
-    session: "Spring",
+const sampleSubjects = [
+  // Computer Science and Engineering
+  { name: "Data Structures and Algorithms", slug: "data-structures-and-algorithms", departmentSlug: "computer-science-and-engineering" },
+  { name: "Database Management Systems", slug: "database-management-systems", departmentSlug: "computer-science-and-engineering" },
+  { name: "Operating Systems", slug: "operating-systems", departmentSlug: "computer-science-and-engineering" },
+  { name: "Object Oriented Programming", slug: "object-oriented-programming", departmentSlug: "computer-science-and-engineering" },
+  { name: "Computer Networks", slug: "computer-networks", departmentSlug: "computer-science-and-engineering" },
 
-    fileUrl: "https://example.com/files/data-structures-final.pdf",
-    imageUrl: "https://example.com/images/data-structures-final.png",
-    tags: ["CSE", "Algorithms", "Exam", "Spring2024"],
-    createdAt: "2024-05-10T09:30:00Z",
-  },
-  {
-    title: "Physics Optics Midterm",
-    description:
-      "Optics question paper covering reflection, refraction, and lens problems.",
-    subject: "Physics",
-    year: 2023,
-    session: "Fall",
-    fileUrl: "https://example.com/files/physics-optics-midterm.pdf",
-    imageUrl:
-      "https://images.unsplash.com/photo-1773332598414-44a45e364d85?q=80&w=387&auto=format",
-    tags: ["Physics", "Optics", "Midterm", "Fall2023"],
-    createdAt: "2023-11-02T14:15:00Z",
-  },
-  {
-    title: "Database Systems Question Paper",
-    description:
-      "CSE exam on SQL queries, normalization, and transaction management.",
-    subject: "Database Systems",
-    year: 2025,
-    session: "Summer",
-    fileUrl: "https://example.com/files/database-systems.pdf",
-    imageUrl: "https://example.com/images/database-systems.png",
-    tags: ["Database", "SQL", "Normalization", "Summer2025"],
-    createdAt: "2025-07-18T10:00:00Z",
-  },
+  // Electrical and Electronic Engineering
+  { name: "Electrical Circuits I", slug: "electrical-circuits-1", departmentSlug: "electrical-and-electronic-engineering" },
+  { name: "Electronic Devices and Circuits", slug: "electronic-devices-and-circuits", departmentSlug: "electrical-and-electronic-engineering" },
+  { name: "Digital Logic Design", slug: "digital-logic-design", departmentSlug: "electrical-and-electronic-engineering" },
+  { name: "Signals and Systems", slug: "signals-and-systems", departmentSlug: "electrical-and-electronic-engineering" },
+
+  // Civil Engineering
+  { name: "Engineering Mechanics", slug: "engineering-mechanics", departmentSlug: "civil-engineering" },
+  { name: "Fluid Mechanics", slug: "fluid-mechanics", departmentSlug: "civil-engineering" },
+  { name: "Structural Analysis", slug: "structural-analysis", departmentSlug: "civil-engineering" },
+
+  // Mechanical Engineering
+  { name: "Thermodynamics", slug: "thermodynamics", departmentSlug: "mechanical-engineering" },
+  { name: "Heat Transfer", slug: "heat-transfer", departmentSlug: "mechanical-engineering" },
+
+  // Business Administration
+  { name: "Principles of Accounting", slug: "principles-of-accounting", departmentSlug: "business-administration" },
+  { name: "Principles of Marketing", slug: "principles-of-marketing", departmentSlug: "business-administration" },
+  { name: "Financial Management", slug: "financial-management", departmentSlug: "business-administration" },
+
+  // Pharmacy
+  { name: "Pharmacology", slug: "pharmacology", departmentSlug: "pharmacy" },
+  { name: "Organic Pharmacy", slug: "organic-pharmacy", departmentSlug: "pharmacy" },
+
+  // English
+  { name: "Introduction to Poetry", slug: "introduction-to-poetry", departmentSlug: "english" },
+  { name: "History of English Literature", slug: "history-of-english-literature", departmentSlug: "english" },
+
+  // Law
+  { name: "Constitutional Law", slug: "constitutional-law", departmentSlug: "law" },
+  { name: "Criminal Law", slug: "criminal-law", departmentSlug: "law" },
+
+  // Architecture
+  { name: "Architectural Design Studio", slug: "architectural-design-studio", departmentSlug: "architecture" },
+  { name: "History of Architecture", slug: "history-of-architecture", departmentSlug: "architecture" },
+
+  // Mathematics
+  { name: "Linear Algebra", slug: "linear-algebra", departmentSlug: "mathematics" },
+  { name: "Differential Calculus", slug: "differential-calculus", departmentSlug: "mathematics" },
 ];
+
+module.exports = sampleSubjects;

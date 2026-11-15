@@ -1,30 +1,63 @@
+const mongoose = require("mongoose");
 const Questions = require("../models/questionSchema");
 const QuestionAnswer = require("../models/questionAnswer");
 const ExpressError = require("../utils/ExpressError");
-const { cloudinary } = require("../cloudconfig");
+const Department = require("../models/Department");
+const Subject = require("../models/subject");
+const {
+  cleanupUploadedFiles,
+  deleteCloudinaryAssets,
+  getCloudinaryAssets,
+  getUploadedImages,
+  getUploadedPdf,
+  rollbackUploadedFiles,
+} = require("../config/upload");
+const { resolveTaxonomy } = require("../utils/taxonomy");
 
 module.exports.index = async (req, res, next) => {
   let { tag } = req.query;
-  let query = {};
+  const query = {};
 
-  if (tag && tag.trim() !== "") {
+  if (typeof tag === "string" && tag.trim() !== "") {
     const searchTag = tag.trim().toLowerCase();
-    query = {
-      tags: {
-        $in: [new RegExp(searchTag, "i")],
-      },
-    };
+    query.tags = { $in: [new RegExp(searchTag, "i")] };
+  }
+
+  for (const field of ["department", "subject"]) {
+    if (req.query[field]) {
+      if (
+        typeof req.query[field] !== "string" ||
+        !mongoose.isValidObjectId(req.query[field])
+      ) {
+        throw new ExpressError(400, `Invalid ${field} filter.`);
+      }
+      query[field] = req.query[field];
+    }
+  }
+
+  if (query.subject && query.department) {
+    const subjectMatchesDepartment = await Subject.exists({
+      _id: query.subject,
+      department: query.department,
+    });
+    if (!subjectMatchesDepartment) {
+      throw new ExpressError(
+        400,
+        "The selected subject does not belong to the selected department.",
+      );
+    }
   }
 
   let data = await Questions.find(query)
     .populate("owner")
+    .populate("department", "name slug")
+    .populate("subject", "name slug")
     .sort({ year: -1, session: -1 });
 
   if (!data) {
     req.flash("error", "Something went wrong");
     next(new ExpressError(500, "Internal Server Error."));
   }
-
 
   res.render("UI_MAIN/home.ejs", {
     questions: data,
@@ -33,30 +66,17 @@ module.exports.index = async (req, res, next) => {
 };
 
 module.exports.postQuestion = async (req, res, next) => {
-  const { title,examType,batch, description, subject, year, session, tags } = req.body;
-
-  let finalImageObject = undefined;
-  let finalFileObject = undefined;
-
-  if (req.files && req.files["imageUrl"] && req.files["imageUrl"].length > 0) {
-    const urlsArray = req.files["imageUrl"].map((file) => file.path);
-
-    const firstFilename =
-      req.files["imageUrl"][0].filename || req.files["imageUrl"][0].public_id;
-
-    finalImageObject = {
-      url: urlsArray,
-      filename: firstFilename,
-    };
-  }
-
-  if (req.files && req.files["fileUrl"] && req.files["fileUrl"][0]) {
-    finalFileObject = {
-      url: req.files["fileUrl"][0].path, // পিডিএফ এর Cloudinary URL
-      filename:
-        req.files["fileUrl"][0].filename || req.files["fileUrl"][0].public_id, // পিডিএফ এর Cloudinary ফাইলনেম
-    };
-  }
+  const {
+    title,
+    examType,
+    batch,
+    description,
+    department: departmentName,
+    subject: subjectName,
+    year,
+    session,
+    tags,
+  } = req.body;
 
   // Process the tags string into an array of strings split by commas (e.g., "bba, math" -> ["bba", "math"])
   let tagsArray = [];
@@ -64,37 +84,54 @@ module.exports.postQuestion = async (req, res, next) => {
     tagsArray = tags.split(",").map((tag) => tag.trim());
   }
 
-  const newQuestion = new Questions({
-    title: title,
-    examType:examType,
-    batch:batch,
-    description: description,
-    subject: subject,
-    year: year ? Number(year) : undefined, 
-    session: session,
-    fileUrl: finalFileObject, 
-    imageUrl: finalImageObject,
-    tags: tagsArray,
-  });
-  if (!newQuestion) {
-    req.flash("error", "Something went wrong");
-    throw new ExpressError(404, "hello");
+  let newQuestion;
+  try {
+    const { department, subject } = await resolveTaxonomy(
+      departmentName,
+      subjectName,
+    );
+    newQuestion = new Questions({
+      title,
+      examType,
+      batch,
+      description,
+      department: department._id,
+      subject: subject._id,
+      year: year ? Number(year) : undefined,
+      session,
+      fileUrl: getUploadedPdf(req),
+      imageUrl: getUploadedImages(req),
+      tags: tagsArray,
+      owner: req.user._id,
+    });
+    await newQuestion.save();
+  } catch (error) {
+    await rollbackUploadedFiles(req, error);
   }
-  
-  newQuestion.owner = req.user._id;
-  await newQuestion.save();
   req.flash("success", "You successfully upload a question");
   res.redirect("/question");
 };
 
-module.exports.formForPostQuestion = (req, res) => {
-  res.render("UI_MAIN/create_question.ejs");
+module.exports.formForPostQuestion = async (req, res, next) => {
+  try {
+    const departments = await Department.find({}).sort({ name: 1 }).lean();
+    const subjects = await Subject.find({}).sort({ name: 1 }).lean();
+
+    res.render("UI_MAIN/create_question.ejs", {
+      departments,
+      subjectName: subjects,
+    });
+  } catch (err) {
+    next(err);
+  }
 };
 
 module.exports.detailQuestion = async (req, res) => {
   let { id } = req.params;
   let info = await Questions.findById(id)
     .populate("owner")
+    .populate("department", "name slug")
+    .populate("subject", "name slug")
     .populate({
       path: "answers",
       populate: {
@@ -116,28 +153,19 @@ module.exports.deleteQuestionItsAssociates = async (req, res) => {
     req.flash("error", "Question not found.");
     return res.redirect("/question");
   }
-  if (question.imageUrl && question.imageUrl.filename) {
-    await cloudinary.uploader.destroy(question.imageUrl.filename);
+  const assets = getCloudinaryAssets(question);
+  for (const answer of question.answers || []) {
+    assets.push(...getCloudinaryAssets(answer));
   }
-  if (question.fileUrl && question.fileUrl.filename) {
-    await cloudinary.uploader.destroy(question.fileUrl.filename, {
-      resource_type: "raw",
-    });
+  try {
+    await deleteCloudinaryAssets(assets);
+  } catch (error) {
+    console.error("Question file deletion failed:", error);
+    req.flash("error", "Question files could not be removed.");
+    throw new ExpressError(502, "Question files could not be removed.");
   }
-  if (question.answers && question.answers.length > 0) {
-    for (let answer of question.answers) {
-      // গ. উত্তরের সাথে যুক্ত ছবি ক্লাউডিনারি থেকে ডিলিট করা (আপনার স্কিমার 'fileName' অনুযায়ী)
-      if (answer.imageUrl && answer.imageUrl.fileName) {
-        await cloudinary.uploader.destroy(answer.imageUrl.fileName);
-      }
 
-      // ঘ. উত্তরের সাথে যুক্ত পিডিএফ ক্লাউডিনারি থেকে ডিলিট করা (resource_type: "raw")
-      if (answer.fileUrl && answer.fileUrl.fileName) {
-        await cloudinary.uploader.destroy(answer.fileUrl.fileName, {
-          resource_type: "raw",
-        });
-      }
-    }
+  if (question.answers && question.answers.length > 0) {
     await QuestionAnswer.deleteMany({ _id: { $in: question.answers } });
   }
   await Questions.findByIdAndDelete(id);
@@ -150,17 +178,23 @@ module.exports.deleteQuestionItsAssociates = async (req, res) => {
 
 module.exports.editQuestionsForm = async (req, res) => {
   let { id } = req.params;
-  const question = await Questions.findById(id);
+  const [question, departments] = await Promise.all([
+    Questions.findById(id)
+      .populate("department", "name slug")
+      .populate("subject", "name slug"),
+    Department.find({}).sort({ name: 1 }).lean(),
+  ]);
   if (!question) {
-    req.flash("error", "Something went wrong");
-    next(new ExpressError(500, "Question not found."));
+    req.flash("error", "Question not found.");
+    throw new ExpressError(404, "Question not found.");
   }
-  res.render("UI_MAIN/edit_question.ejs", { question: question });
+  res.render("UI_MAIN/edit_question.ejs", { question, departments });
 };
 
 module.exports.postUpdatedQuestion = async (req, res) => {
   const { id } = req.params;
   if (!req.body) {
+    await cleanupUploadedFiles(req);
     req.flash("error", "Something went wrong");
     throw new ExpressError(400, "send valid data.");
   }
@@ -169,52 +203,72 @@ module.exports.postUpdatedQuestion = async (req, res) => {
     examType,
     batch,
     description,
+    department: departmentName,
     subject,
     year,
     session,
-    fileUrl,
-    imageUrl,
     tags,
   } = req.body;
-
-  const updateData = {
-    title: title,
-    examType:examType,
-    batch:batch,
-    description: description,
-    subject: subject,
-    year: year ? Number(year) : undefined,
-    session: session,
-  };
-
-  if (req.files && req.files["imageUrl"] && req.files["imageUrl"].length > 0) {
-    const urlsArray = req.files["imageUrl"].map((file) => file.path);
-    const firstFilename = req.files["imageUrl"][0].filename;
-
-    updateData.imageUrl = {
-      url: urlsArray,
-      filename: firstFilename,
-    };
+  let question;
+  try {
+    question = await Questions.findById(id);
+  } catch (error) {
+    await rollbackUploadedFiles(req, error);
+  }
+  if (!question) {
+    await cleanupUploadedFiles(req);
+    req.flash("error", "Question not found.");
+    throw new ExpressError(404, "Question not found.");
   }
 
-  if (req.files && req.files["fileUrl"] && req.files["fileUrl"][0]) {
-    updateData.fileUrl = {
-      url: req.files["fileUrl"][0].path,
-      filename: req.files["fileUrl"][0].filename,
-    };
-  }
-
-  if (tags && tags.trim() !== "") {
-    updateData.tags = tags.split(",").map((tag) => tag.trim());
-  }
-
-  const updatedQuestion = await Questions.findByIdAndUpdate(id, updateData, {
-    returnDocument: "after",
+  const newImages = getUploadedImages(req);
+  const newPdf = getUploadedPdf(req);
+  const previousAssets = getCloudinaryAssets({
+    imageUrl: newImages ? question.imageUrl : undefined,
+    fileUrl: newPdf ? question.fileUrl : undefined,
   });
 
-  if (!updatedQuestion) {
-    req.flash("error", "Question not found.");
-    return res.redirect("/question");
+  try {
+    const taxonomy = await resolveTaxonomy(
+      departmentName,
+      subject,
+      question.department,
+    );
+    question.title = title;
+    question.examType = examType;
+    question.batch = batch;
+    question.description = description;
+    question.department = taxonomy.department._id;
+    question.subject = taxonomy.subject._id;
+    question.year = year ? Number(year) : undefined;
+    question.session = session;
+    if (tags && tags.trim() !== "") {
+      question.tags = tags.split(",").map((tag) => tag.trim());
+    }
+  } catch (error) {
+    await rollbackUploadedFiles(req, error);
+  }
+  if (newImages) question.imageUrl = newImages;
+  if (newPdf) question.fileUrl = newPdf;
+
+  try {
+    await question.save();
+  } catch (error) {
+    await rollbackUploadedFiles(req, error);
+  }
+
+  try {
+    await deleteCloudinaryAssets(previousAssets);
+  } catch (error) {
+    console.error("Previous question file cleanup failed:", error);
+    req.flash(
+      "error",
+      "Question updated, but previous files could not be removed.",
+    );
+    throw new ExpressError(
+      502,
+      "Question updated, but previous files could not be removed.",
+    );
   }
   // Redirect the user back to the detailed single view page to confirm changes
   req.flash("success", "Upgradradtion successfull");

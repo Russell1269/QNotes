@@ -82,52 +82,57 @@ async function submitVote(questionId, answerId, voteType) {
 }
 
 function changeMainImage(thumbnail) {
-    const mainImg = document.getElementById("mainQuestionImage");
-    const mainLink = document.getElementById("mainImageLink"); // লিঙ্কটি ট্র্যাক করার জন্য যুক্ত করা হয়েছে
-    
-    // ১. মেইন ইমেজের সোর্স পরিবর্তন করা
-    mainImg.src = thumbnail.src;
-    
-    // ২. মেইন লিঙ্কের href প্রপার্টিও পরিবর্তন করা (এটিই আপনার কাঙ্ক্ষিত সমাধান)
-    if (mainLink) {
-      mainLink.href = thumbnail.src;
-    }
+  const mainImg = document.getElementById("mainQuestionImage");
+  const mainLink = document.getElementById("mainImageLink");
+  const activeWrapper = thumbnail && thumbnail.closest(".thumbnail-wrapper");
 
-    // ৩. আপনার কাস্টম থাম্বনেইল অ্যাক্টিভ বর্ডার টগল লজিক (হুবহু একই রাখা হয়েছে)
-    const allThumbs = document.querySelectorAll(".thumbnail-wrapper");
-    allThumbs.forEach((wrapper) => {
-      wrapper.classList.remove("border-primary", "border-2");
-    });
-    thumbnail.parentElement.classList.add("border-primary", "border-2");
+  if (!thumbnail || !mainImg || !activeWrapper) {
+    console.error("Question image gallery is missing a required element.");
+    return;
   }
 
-  
-function changeAnsPreview(thumbElement, answerId) {
-  const clickedImgSrc = thumbElement.querySelector("img").src;
+  mainImg.src = thumbnail.src;
+  if (mainLink) mainLink.href = thumbnail.src;
 
-  // মেইন প্রিভিউ ছবি পরিবর্তন
-  document.getElementById(`mainAnsImg-${answerId}`).src = clickedImgSrc;
-
-  // ভিউ ফুল স্ক্রিন বাটনের লিঙ্ক পরিবর্তন
-  document.getElementById(`viewFullBtn-${answerId}`).href = clickedImgSrc;
-
-  // বর্ডার স্টাইল টগল
-  const parentContainer = thumbElement.parentElement;
-  const allWrappers = parentContainer.querySelectorAll("div");
-  allWrappers.forEach((div) =>
-    div.classList.remove("border-primary", "border-2"),
-  );
-
-  thumbElement.classList.add("border-primary", "border-2");
+  document.querySelectorAll(".thumbnail-wrapper").forEach((wrapper) => {
+    const isActive = wrapper === activeWrapper;
+    wrapper.classList.toggle("border-primary", isActive);
+    wrapper.classList.toggle("border-2", isActive);
+    wrapper.setAttribute("aria-pressed", String(isActive));
+  });
 }
 
-//max size validation
-document
-  .getElementById("fileUrl")
-  .addEventListener("change", (e) => validateSize(e, 5));
-document
-  .getElementById("imageUrl")
-  .addEventListener("change", (e) => validateSize(e, 15));
+function changeAnsPreview(thumbElement, answerId) {
+  const thumbnail = thumbElement && thumbElement.querySelector("img");
+  const mainImage = document.getElementById(`mainAnsImg-${answerId}`);
+  const fullImageLink = document.getElementById(`viewFullBtn-${answerId}`);
+
+  if (!thumbnail || !mainImage || !fullImageLink) {
+    console.error("Answer image gallery is missing a required element.");
+    return;
+  }
+
+  mainImage.src = thumbnail.src;
+  fullImageLink.href = thumbnail.src;
+
+  const parentContainer = thumbElement.parentElement;
+  parentContainer.querySelectorAll(".answer-thumbnail").forEach((wrapper) => {
+    const isActive = wrapper === thumbElement;
+    wrapper.classList.toggle("border-primary", isActive);
+    wrapper.classList.toggle("border-2", isActive);
+    wrapper.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
+const documentFileInput = document.getElementById("fileUrl");
+if (documentFileInput) {
+  documentFileInput.addEventListener("change", (event) => validateSize(event, 5));
+}
+
+const imageFileInput = document.getElementById("imageUrl");
+if (imageFileInput) {
+  imageFileInput.addEventListener("change", (event) => validateSize(event, 15));
+}
 
 function validateSize(event, maxMB) {
   const maxBytes = maxMB * 1024 * 1024;

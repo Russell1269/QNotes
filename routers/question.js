@@ -1,16 +1,12 @@
 const express = require("express");
 const router = express.Router({ mergeParams: true });
-const multer = require("multer");
-const Questions = require("../models/questionSchema");
 const wrapAsync = require("../utils/wrapAsync");
-const ExpressError = require("../utils/ExpressError");
 const {
   validateQuestion,
   isLoggedIn,
   isOwner,
   handleUploadAndSizeCheck,
-  // handleUpload,
-  // validateUploadSize,
+  uploadFilesToCloudinary,
 } = require("../utils/middleware");
 const {
   index,
@@ -29,6 +25,7 @@ router
     isLoggedIn,
     handleUploadAndSizeCheck,
     validateQuestion,
+    uploadFilesToCloudinary,
     wrapAsync(postQuestion),
   );
 
@@ -50,6 +47,7 @@ router
     isOwner,
     handleUploadAndSizeCheck,
     validateQuestion,
+    uploadFilesToCloudinary,
     wrapAsync(postUpdatedQuestion),
   );
 

@@ -1,0 +1,50 @@
+/* QNotes taxonomy page details; shared editorial tokens and components come from the layout. */
+
+/* Taxonomy views share the same light ground and navigation as the rest of QNotes. */
+body:has(main > .section > .wrap > .hero-facts) {
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
+body:has(main > .section > .wrap > .hero-facts) main a {
+  color: var(--p-action);
+}
+
+/* Keep the focus ring legible on shared navigation and footer surfaces. */
+.navbar :focus-visible,
+footer :focus-visible {
+  outline-color: var(--p-accent) !important;
+}
+
+/* One record row: an index line, not a boxed card — title left, action right. */
+.card--dept {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-5);
+  align-items: center;
+  padding: var(--s-5) 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  text-decoration: none;
+}
+.card--dept:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--p-action);
+}
+.card--dept .btn--secondary {
+  pointer-events: none;
+}
+
+/* The h1 answers the first screen: the section head takes the hero's role here. */
+.hero-facts dt {
+  margin: 0;
+}
+.hero-facts dd {
+  margin: 0;
+}
+
+/* Modals use the same ink as the rest of the interface. */
+.modal-content {
+  color: var(--p-ink);
+}

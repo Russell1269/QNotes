@@ -1,19 +1,55 @@
-// Example starter JavaScript for disabling form submissions if there are invalid fields
 (() => {
-  'use strict'
+  "use strict";
 
-  // Fetch all the forms we want to apply custom Bootstrap validation styles to
-  const forms = document.querySelectorAll('.needs-validation')
+  const forms = document.querySelectorAll("form");
 
-  // Loop over them and prevent submission
-  Array.from(forms).forEach(form => {
-    form.addEventListener('submit', event => {
-      if (!form.checkValidity()) {
-        event.preventDefault()
-        event.stopPropagation()
+  forms.forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      if (event.defaultPrevented) return;
+
+      if (
+        form.classList.contains("needs-validation") &&
+        !form.checkValidity()
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        form.classList.add("was-validated");
+        return;
       }
 
-      form.classList.add('was-validated')
-    }, false)
-  })
-})()
+      if (form.classList.contains("needs-validation")) {
+        form.classList.add("was-validated");
+      }
+
+      if (form.method.toUpperCase() !== "POST") return;
+
+      const submitter =
+        event.submitter ||
+        form.querySelector(
+          'button[type="submit"], button:not([type]), input[type="submit"]',
+        );
+      if (!submitter || submitter.disabled) return;
+
+      form.setAttribute("aria-busy", "true");
+      submitter.disabled = true;
+
+      if (submitter instanceof HTMLButtonElement) {
+        const spinner = document.createElement("span");
+        spinner.className = "spinner-border spinner-border-sm me-2";
+        spinner.setAttribute("aria-hidden", "true");
+        submitter.replaceChildren(
+          spinner,
+          document.createTextNode("Submitting..."),
+        );
+      } else {
+        submitter.value = "Submitting...";
+      }
+
+      const status = document.createElement("span");
+      status.className = "visually-hidden";
+      status.setAttribute("role", "status");
+      status.textContent = "Submitting form.";
+      form.append(status);
+    });
+  });
+})();

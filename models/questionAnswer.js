@@ -18,7 +18,7 @@ const answerSchema = new mongoose.Schema({
   },
   imageUrl: {
     url: { type: [String] },
-    fileName: { type: String },
+    fileName: { type: [String] },
   },
   fileUrl: {
     url: String,
