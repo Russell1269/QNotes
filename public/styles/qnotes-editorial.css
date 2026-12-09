@@ -601,6 +601,12 @@ textarea.form-control {
   background: var(--q-warm) !important;
 }
 
+.no-document-badge {
+  border-color: var(--q-border-warm);
+  color: var(--q-muted);
+  background: transparent;
+}
+
 .meta-card {
   padding: 24px !important;
 }

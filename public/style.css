@@ -91,6 +91,17 @@ body {
     background-color: #ffffff;
 }
 
+.no-document-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border: 1px solid #ced4da;
+    border-radius: 8px;
+    background: transparent;
+    color: #6c757d;
+}
+
 .meta-card {
     border: none;
     border-radius: 12px;
