@@ -403,11 +403,16 @@ textarea.form-control {
 }
 
 .question-card:hover,
-.feature-card:hover,
 .subject-tile:hover {
   transform: translateY(-2px);
   border-color: rgba(28, 118, 144, 0.35) !important;
   box-shadow: 0 12px 28px rgba(2, 37, 57, 0.09) !important;
+}
+
+.feature-card:hover {
+  transform: none;
+  border-color: var(--q-border-warm) !important;
+  box-shadow: none !important;
 }
 
 .question-card .card-body {
@@ -777,6 +782,13 @@ textarea.form-control {
   box-shadow: none;
 }
 
+.site-hero__actions .site-button--primary {
+  min-height: 60px;
+  padding: 1rem 2rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
 .site-button:hover {
   box-shadow: 0 6px 16px rgba(2, 37, 57, 0.12);
 }
@@ -946,8 +958,35 @@ textarea.form-control {
 
 .subject-tile {
   min-height: 132px;
-  padding: 20px;
+  padding: 20px 48px 20px 20px;
+  cursor: pointer;
   transition: transform 170ms ease, border-color 170ms ease, box-shadow 170ms ease;
+}
+
+.subject-tile small {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--q-teal);
+  text-underline-offset: 4px;
+}
+
+.subject-tile::after {
+  content: "\2192";
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  color: var(--q-teal);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.timeline-step {
+  border: 0;
+  border-bottom: 1px solid var(--q-border-warm);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 18px 0;
 }
 
 .timeline-step > span {
