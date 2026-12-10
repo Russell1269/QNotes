@@ -3,26 +3,17 @@
 <section class="container py-5">
   <header class="mb-4">
     <p class="site-kicker mb-2">Departments</p>
-    <h1 class="h2 mb-2">Question papers for university students</h1>
+    <h1 class="h2 mb-2">Academic Departments</h1>
     <p class="text-muted mb-0">
       Browse departments in the repository and explore their subjects.
     </p>
   </header>
 
-  <dl class="hero-facts row row-cols-1 row-cols-sm-3 gx-4 gy-3 py-3 mb-4">
-    <div class="col">
-      <dt class="small text-muted">Departments</dt>
-      <dd class="h4 mb-0"><%= departments ? departments.length : 0 %></dd>
-    </div>
-    <div class="col">
-      <dt class="small text-muted">Sorted by</dt>
-      <dd class="h4 mb-0">Name</dd>
-    </div>
-    <div class="col">
-      <dt class="small text-muted">Access</dt>
-      <dd class="h4 mb-0">Public</dd>
-    </div>
-  </dl>
+  <div class="directory-meta mb-4" aria-label="Directory metadata">
+    <span class="directory-meta__chip"><strong><%= departments ? departments.length : 0 %></strong> Departments</span>
+    <span class="directory-meta__chip">Sorted by <strong>Name</strong></span>
+    <span class="directory-meta__chip">Access <strong>Public</strong></span>
+  </div>
 
   <h2 class="visually-hidden">Available departments</h2>
   <% if (departments && departments.length > 0) { %>
@@ -42,7 +33,7 @@
         </div>
       </div>
       <span class="btn btn--secondary btn-sm">
-        Open <i class="bi bi-arrow-up-right ms-1" aria-hidden="true"></i>
+        View Subjects <i class="bi bi-arrow-up-right ms-1" aria-hidden="true"></i>
       </span>
     </a>
     <% }) %>

@@ -1098,9 +1098,30 @@ footer.bg-dark a:hover {
   min-height: 40px;
 }
 
-.hero-facts {
-  border-top: 1px solid var(--q-border-warm);
-  border-bottom: 1px solid var(--q-border-warm);
+.directory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.directory-meta__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--q-border-warm);
+  border-radius: 999px;
+  background: var(--q-warm);
+  color: var(--q-muted);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.directory-meta__chip strong {
+  color: var(--q-ink);
+  font-weight: 600;
 }
 
 .site-hero[data-enter] {

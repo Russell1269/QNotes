@@ -13,20 +13,11 @@
     </p>
   </header>
 
-  <dl class="hero-facts row row-cols-1 row-cols-sm-3 gx-4 gy-3 py-3 mb-4">
-    <div class="col">
-      <dt class="small text-muted">Subjects</dt>
-      <dd class="h4 mb-0"><%= subjects ? subjects.length : 0 %></dd>
-    </div>
-    <div class="col">
-      <dt class="small text-muted">Sorted by</dt>
-      <dd class="h4 mb-0">Name</dd>
-    </div>
-    <div class="col">
-      <dt class="small text-muted">Access</dt>
-      <dd class="h4 mb-0">Public</dd>
-    </div>
-  </dl>
+  <div class="directory-meta mb-4" aria-label="Directory metadata">
+    <span class="directory-meta__chip"><strong><%= subjects ? subjects.length : 0 %></strong> Subjects</span>
+    <span class="directory-meta__chip">Sorted by <strong>Name</strong></span>
+    <span class="directory-meta__chip">Access <strong>Public</strong></span>
+  </div>
 
   <h2 class="visually-hidden">Available subjects</h2>
   <% if (subjects && subjects.length > 0) { %>
