@@ -11,25 +11,25 @@
 
         <!-- ১. প্রধান বা মেইন ইমেজ প্রিভিউয়ার -->
         <div class="main-preview-box text-center mb-3 bg-light rounded-3 overflow-hidden border d-flex align-items-center justify-content-center">
-  <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) { %>
-  <a id="mainImageLink" href="<%= question.imageUrl.url[0] %>" target="_blank" rel="noopener noreferrer">
-    <img id="mainQuestionImage" src="<%= question.imageUrl.url[0] %>" class="img-fluid object-fit-contain h-100 w-100" alt="Preview for <%= question.title %>" decoding="async">
-  </a>
-  <% } else { %>
-  <div class="question-preview-empty" aria-hidden="true"><i class="bi bi-journal-text"></i></div>
-  <% } %>
-</div> 
+          <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 0) { %>
+          <a id="mainImageLink" href="<%= question.imageUrl.url[0] %>" target="_blank" rel="noopener noreferrer">
+            <img id="mainQuestionImage" src="<%= question.imageUrl.url[0] %>" class="img-fluid object-fit-contain h-100 w-100" alt="Preview for <%= question.title %>" decoding="async">
+          </a>
+          <% } else { %>
+          <div class="question-preview-empty" aria-hidden="true"><i class="bi bi-journal-text"></i></div>
+          <% } %>
+        </div>
 
-<!-- ২. মাল্টিপল ইমেজ থাম্বনেইল গ্যালারি (যদি একের অধিক ছবি থাকে) --> 
-<% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 1) { %> 
-  <div class="image-gallery-thumbnails d-flex gap-2 justify-content-center flex-wrap mb-4"> 
-    <% question.imageUrl.url.forEach(function(imgUrl, index) { %> 
-      <button type="button" class="thumbnail-wrapper btn p-0 rounded border overflow-hidden <%= index === 0 ? 'border-primary border-2' : '' %>" aria-label="Show question image <%= index + 1 %>" aria-pressed="<%= index === 0 %>" onclick="changeMainImage(this.querySelector('img'))">
-        <img src="<%= imgUrl %>" class="w-100 h-100 object-fit-cover q-thumb" alt="" aria-hidden="true" loading="lazy" decoding="async">
-      </button>
-    <% }) %> 
-  </div> 
-<% } %>
+        <!-- ২. মাল্টিপল ইমেজ থাম্বনেইল গ্যালারি (যদি একের অধিক ছবি থাকে) -->
+        <% if (question.imageUrl && question.imageUrl.url && question.imageUrl.url.length > 1) { %>
+        <div class="image-gallery-thumbnails d-flex gap-2 justify-content-center flex-wrap mb-4">
+          <% question.imageUrl.url.forEach(function(imgUrl, index) { %>
+          <button type="button" class="thumbnail-wrapper btn p-0 rounded border overflow-hidden <%= index === 0 ? 'border-primary border-2' : '' %>" aria-label="Show question image <%= index + 1 %>" aria-pressed="<%= index === 0 %>" onclick="changeMainImage(this.querySelector('img'))">
+            <img src="<%= imgUrl %>" class="w-100 h-100 object-fit-cover q-thumb" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          </button>
+          <% }) %>
+        </div>
+        <% } %>
 
         <!-- ৩. ডাউনলোড এবং কন্ট্রিবিউশন সেকশন (নিচের অংশ আগের মতোই থাকবে) -->
         <div class="download-area p-4 text-center border-top bg-light rounded-bottom-3 mx-n3 mb-n3">
@@ -80,6 +80,7 @@
           <!-- ফরমটি আপনার আগের তৈরি করা POST /question রাউটে ডেটা পাঠাবে -->
 
           <form action="/question/<%= question._id %>/answer" method="POST" class="needs-validation" novalidate enctype="multipart/form-data">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
             <div class="modal-body p-4">
               <div class="row g-3">
 
@@ -139,7 +140,7 @@
         <div class="mb-4">
           <div class="d-flex justify-content-between mb-2 small">
             <span class="text-muted"><i class="bi bi-person me-1"></i> Uploaded By:</span>
-            <span class="fw-semibold font-monospace text-truncate" style="max-width: 180px;"><%= question.owner.name %></span>
+            <span class="fw-semibold font-monospace text-truncate" style="max-width: 180px;"><%= (question.owner && question.owner.name) ? question.owner.name : "Deleted User" %></span>
           </div>
           <div class="d-flex justify-content-between mb-2 small">
             <span class="text-muted"><i class="bi bi-calendar3 me-1"></i> Date Posted:</span>
@@ -171,7 +172,7 @@
         </div>
         <% } %>
 
-        <% if (currentUser && currentUser._id.equals(question.owner._id)) { %>
+        <% if (currentUser && currentUser._id.equals((question.owner && question.owner._id) ? question.owner._id : null)) { %>
 
         <!-- Edit & Delete Action Buttons Wrapper -->
         <div class="d-flex gap-2 mt-4 pt-3 border-top border-light">
@@ -182,6 +183,7 @@
 
           <!-- Delete Button Form -->
           <form action="/question/<%= question._id %>?_method=DELETE" method="POST" class="flex-grow-1 flex-sm-grow-0 m-0" onsubmit="return confirm('Are you sure you want to delete this question?');">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
             <button type="submit" class="btn btn-danger btn-sm rounded-pill px-4 w-100 fw-semibold d-flex align-items-center justify-content-center gap-2" style="background-color: #ff385c; border: none; transition: all 0.2s ease;">
               <i class="bi bi-trash3"></i> Delete
             </button>
@@ -257,6 +259,7 @@
                 <i class="bi bi-pencil-square me-1"></i> Update
               </button>
               <form action="/question/<%= question._id %>/answer/<%= answer._id %>?_method=DELETE" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this answer?');">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                 <button type="submit" class="btn btn-sm btn-outline-danger px-3 shadow-sm">
                   <i class="bi bi-trash3 me-1"></i> Delete </button>
               </form>
@@ -293,6 +296,7 @@
             <h3 class="h6 fw-bold text-dark mb-3"><i class="bi bi-pencil-square me-1 text-warning" aria-hidden="true"></i> Update Solution</h3>
             <!-- ফাইল আপলোডের সুবিধার্থে enctype এবং method পরিবর্তন করা হয়েছে -->
             <form action="/question/<%= question._id %>/answer/<%= answer._id %>?_method=PUT" method="POST" enctype="multipart/form-data">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
               <div class="mb-3">
                 <label class="form-label text-muted small fw-bold" for="editAnswer-<%= answer._id %>">Written answer <span class="required-star" aria-hidden="true">*</span></label>
                 <textarea id="editAnswer-<%= answer._id %>" name="writtenAnswer" class="form-control form-control-sm shadow-none" rows="4" required><%= answer.writtenAnswer %></textarea>
@@ -331,6 +335,7 @@
               <button type="button" class="btn-close btn-close-white shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form action="/report" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
               <div class="modal-body p-4">
                 <!-- Hidden Inputs: জাভাস্ক্রিপ্ট এখানে আইডি এবং টাইপ পুশ করবে -->
                 <input type="hidden" name="targetId" id="reportTargetId">
@@ -361,4 +366,4 @@
         </div>
       </div>
     </div>
-</div>
+  </div>

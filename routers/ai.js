@@ -3,17 +3,29 @@ const router = express.Router();
 
 const { GoogleGenAI } = require("@google/genai");
 const { isLoggedIn } = require("../utils/middleware");
+const { createRateLimiter } = require("../utils/rateLimit");
 
 const ai = new GoogleGenAI({});
 
-router.post("/ai-solve", isLoggedIn, async (req, res) => {
+const aiLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 10,
+  keyPrefix: "ai",
+});
+
+router.post("/ai-solve", isLoggedIn, aiLimiter, async (req, res) => {
   try {
     const { prompt } = req.body;
 
-    if (!prompt || prompt.trim() === "") {
+    if (typeof prompt !== "string" || prompt.trim() === "") {
       return res
         .status(400)
         .json({ success: false, message: "Prompt cannot be empty" });
+    }
+    if (prompt.length > 4000) {
+      return res
+        .status(413)
+        .json({ success: false, message: "Prompt is too long." });
     }
 
     const response = await ai.models.generateContent({
@@ -31,7 +43,10 @@ router.post("/ai-solve", isLoggedIn, async (req, res) => {
     console.error("Gemini API Engine Error:", err);
     res
       .status(500)
-      .json({ success: false, message: "AI Engine error: " + err.message });
+      .json({
+        success: false,
+        message: "AI Engine unavailable. Please try again later.",
+      });
   }
 });
 

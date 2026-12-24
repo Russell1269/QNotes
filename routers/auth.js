@@ -10,6 +10,7 @@ const {
   saveRedirectUrl,
 } = require("../utils/middleware");
 const wrapAsync = require("../utils/wrapAsync");
+const { createRateLimiter } = require("../utils/rateLimit");
 const {
   signupUserForm,
   signupUser,
@@ -23,12 +24,19 @@ const {
   postGoogleLogin,
 } = require("../controller/auth");
 
-router.route("/signup").get(signupUserForm).post(wrapAsync(signupUser));
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyPrefix: "auth",
+});
+
+router.route("/signup").get(signupUserForm).post(authLimiter, wrapAsync(signupUser));
 
 router
   .route("/login")
   .get(loginForm)
   .post(
+    authLimiter,
     saveRedirectUrl,
     passport.authenticate("local", {
       failureRedirect: "/login",
@@ -37,7 +45,7 @@ router
     postLogIn,
   );
 
-router.route("/logout").get(isLoggedIn, logOutUser);
+router.route("/logout").post(isLoggedIn, logOutUser);
 
 // router.route("/verify-email").get(getVerifyEmail).post(postVerifyEmail);
 

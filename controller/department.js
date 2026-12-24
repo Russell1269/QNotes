@@ -378,6 +378,17 @@ module.exports.deleteSubject = async (req, res) => {
   const subject = await Subject.findById(subjectId);
   if (!subject) throw new ExpressError(404, "Subject not found.");
 
+  const [subjectQuestionCount] = await Promise.all([
+    Questions.countDocuments({ subject: subject._id }),
+  ]);
+  if (subjectQuestionCount > 0) {
+    req.flash(
+      "error",
+      `Subject cannot be deleted while ${subjectQuestionCount} question(s) reference it.`,
+    );
+    return res.redirect(taxonomyRedirect("subjects"));
+  }
+
   const questions = await Questions.find({ subject: subject._id }).populate(
     "answers",
   );

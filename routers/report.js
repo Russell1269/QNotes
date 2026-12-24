@@ -10,7 +10,14 @@ const {
   saveRedirectUrl,
 } = require("../utils/middleware");
 const { postReport } = require("../controller/report");
+const { createRateLimiter } = require("../utils/rateLimit");
 
-router.route("/").post(isLoggedIn, wrapAsync(postReport));
+const reportLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyPrefix: "report",
+});
+
+router.route("/").post(isLoggedIn, reportLimiter, wrapAsync(postReport));
 
 module.exports = router;

@@ -123,6 +123,7 @@
 
                 <% if (report.targetId) { %>
                 <form action="/<%= report.reportOn === 'Question' ? 'question' : 'question/' + report.targetId.question + '/answer' %>/<%= report.targetId._id %>?_method=DELETE" method="POST" onsubmit="return confirm('CRITICAL MODERATION NOTICE:\nYou are about to permanently drop this element and all secondary system relations from database clusters.\n\nAre you sure you want to proceed?');" class="d-inline">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                   <button type="submit" class="btn btn-sm btn-danger px-3 shadow-none fw-medium d-inline-flex align-items-center gap-1" style="font-size: 0.78rem;">
                     <i class="bi bi-trash3-fill" aria-hidden="true"></i> Purge Content
                   </button>
@@ -130,6 +131,7 @@
                 <% } %>
 
                 <form action="/admin/report/<%= report._id %>?_method=DELETE" method="POST" class="d-inline">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                   <button type="submit" class="btn btn-sm btn-outline-secondary px-3 shadow-none fw-medium d-inline-flex align-items-center gap-1" style="font-size: 0.78rem;" title="Dismiss this report flag">
                     <i class="bi bi-check-circle-fill text-success"></i> Dismiss
                   </button>

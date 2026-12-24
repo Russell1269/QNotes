@@ -297,3 +297,457 @@ Estimated risk describes the risk of making the recommended change, not the curr
     **Recommended fix:** Use semantic emphasis and supply route-specific metadata through render locals.  
     **Estimated difficulty:** Low  
     **Estimated risk:** Low
+
+---
+
+# Full Re-Audit — 2026-12-24
+
+## Re-Audit Scope and Status
+
+This second pass was performed against the current working tree and the tracked source. It inspected the application entry point, routes, controllers, middleware, models, configuration, views, tests, package manifests, lockfile, and dependency graph. It did not expose or alter `.env` values and did not make application-source changes.
+
+The audit also recorded pre-existing dirty files and test additions as separate evidence:
+
+- [controller/question.js](./controller/question.js) has an uncommitted change that removed a `try/catch` wrapper around taxonomy rendering.
+- [package.json](./package.json) is uncommitted and now uses `node --test`.
+- [tests/security.test.js](./tests/security.test.js) and [tests/app.test.js](./tests/app.test.js) are untracked test additions.
+- [views/UI_MAIN/questionView.ejs](./views/UI_MAIN/questionView.ejs) and [views/UI_MAIN/termsAndConditions.ejs](./views/UI_MAIN/termsAndConditions.ejs) have uncommitted view edits.
+
+These changes were not modified during this audit.
+
+## Updated Security Audit
+
+### Critical
+
+**CRIT-01 — `cross-spawn` command-injection advisory**
+
+- **Location:** transitive dependency in `node_modules/cross-spawn`, used through the current development dependency chain.
+- **Evidence:** `npm audit` reports `cross-spawn` versions `7.0.0-7.1.0` with three Windows command/argument injection advisories, including GHSA-ghv9-86vm-4v8m.
+- **Risk:** On a Windows build/development environment, crafted input or package configuration reaching process spawning can execute unintended commands.
+- **Impact:** Developer workstation compromise or CI compromise with repository, secrets, or deployment credentials in scope.
+- **Severity:** Critical.
+- **Confidence:** 9/10.
+- **Recommendation:** Upgrade `cross-spawn` to a fixed `>=7.1.1` resolution and verify that `npm audit` is clean in CI. Pin/lock the resolution where necessary.
+
+### High
+
+**HIGH-01 — State-changing routes have no CSRF token protection**
+
+- **Location:** [app.js](./app.js), [routers/auth.js](./routers/auth.js), [routers/question.js](./routers/question.js), [routers/answer.js](./routers/answer.js), [routers/report.js](./routers/report.js), [routers/admin.js](./routers/admin.js), [routers/department.js](./routers/department.js).
+- **Evidence:** No CSRF middleware or synchronizer-token implementation appears in the application, while POST, PUT, DELETE, and logout actions accept authenticated browser sessions.
+- **Risk:** A malicious website can induce a logged-in user's browser to submit unintended state changes.
+- **Impact:** Account actions, reports, answer/question changes, administrative taxonomy changes, and report deletions could be performed without the user's intent.
+- **Severity:** High.
+- **Confidence:** 10/10.
+- **Recommendation:** Add framework-standard CSRF protection for all cookie-authenticated state changes. Include one-time/rotating tokens in forms and reject unsafe cross-origin requests. Exempt no user state-changing route without a documented token or same-origin verification.
+
+**HIGH-02 — Session cookies are not explicitly `secure`, `sameSite`, or production-configured**
+
+- **Location:** [app.js](./app.js#L64-L79).
+- **Evidence:** The session cookie has `httpOnly` and age settings but no `secure` or `sameSite`. There is no `trust proxy` setting, Helmet configuration, or forced HTTPS middleware. `.env` is ignored and not tracked.
+- **Risk:** Session cookies can be transmitted or replayed in insecure contexts and are more exposed to cross-site request and proxy handling scenarios.
+- **Impact:** Session hijacking or CSRF amplification in public deployment.
+- **Severity:** High.
+- **Confidence:** 9/10.
+- **Recommendation:** Set `cookie.secure: true`, `sameSite: "lax"` or stricter, and verify cookie behavior behind the deployment proxy. Configure `trust proxy` only for the known deployment proxy and enforce HTTPS at the reverse proxy/application.
+
+**HIGH-03 — No authentication, upload, report, or AI rate limiting**
+
+- **Location:** [routers/auth.js](./routers/auth.js), [routers/answer.js](./routers/answer.js), [routers/question.js](./routers/question.js), [routers/report.js](./routers/report.js), [routers/ai.js](./routers/ai.js), [app.js](./app.js).
+- **Evidence:** Passport login/signup and Gemini, upload, report, and repeated vote routes have no rate-limiter middleware or request throttling.
+- **Risk:** Automated password guessing, account creation, report spam, repeated uploads, and Gemini cost abuse are not bounded.
+- **Impact:** Credential compromise, storage/API cost abuse, moderator disruption, and denial of service.
+- **Severity:** High.
+- **Confidence:** 10/10.
+- **Recommendation:** Add per-IP and per-user limits for login, signup, password recovery, reporting, upload, voting, and AI calls. Persist counters for multi-instance deployments and respond with retry information.
+
+**HIGH-04 — Subject deletion destroys questions and answers despite UI restrictions**
+
+- **Location:** [controller/department.js](./controller/department.js#L378-L447), [views/ADMIN/taxonomy.ejs](./views/ADMIN/taxonomy.ejs#L136).
+- **Evidence:** The delete UI says the subject cannot be deleted while questions reference it, but `deleteSubject` deletes Cloudinary assets, all matching answers, all matching questions, and the subject itself. It does not use a reference guard.
+- **Risk:** An authenticated admin can cause bulk destructive data loss, and this can be invoked directly even if the UI wording suggests otherwise.
+- **Impact:** Loss of questions, solutions, and answer/question assets; orphaned or stale report records.
+- **Severity:** High.
+- **Confidence:** 10/10.
+- **Recommendation:** Enforce a server-side guard for referenced subjects or require a separate, explicit admin confirmation flow. Prefer a transaction and post-mutation Cloudinary cleanup after database success.
+
+**HIGH-05 — Answer deletion trusts the question ID but not the answer-question relationship**
+
+- **Location:** [routers/answer.js](./routers/answer.js), [utils/middleware.js](./utils/middleware.js#L77-L97), [controller/answer.js](./controller/answer.js#L128-L150).
+- **Evidence:** `isAuthor` verifies ownership of `answerId` but does not verify that the answer belongs to `id`. `deleteAnswer` deletes the answer and removes `answerId` from the supplied question ID.
+- **Risk:** An authenticated author/admin can send mismatched route parameters to delete an owned answer and alter a separate question's reference array.
+- **Impact:** Cross-object integrity damage and potentially confusing or incorrect question state.
+- **Severity:** High.
+- **Confidence:** 8/10.
+- **Recommendation:** Load the answer and verify both ownership and `answer.question.equals(id)` before edit/delete operations. Reject mismatched IDs with 404 or 400.
+
+**HIGH-06 — Active Mongoose and MongoDB driver advisories**
+
+- **Location:** [package.json](./package.json), [package-lock.json](./package-lock.json), [app.js](./app.js#L151).
+- **Evidence:** `npm audit` reports Mongoose 9.12.1 with a high-severity `sanitizeProjection` field-information disclosure advisory; the range is fixed in Mongoose `>=9.12.2`. The MongoDB driver also has a moderate OIDC ENVIRONMENT advisory fixed in `>=7.9.0`.
+- **Risk:** Known projection or OIDC configuration bypass behavior is present in the current resolved dependency graph.
+- **Impact:** Potential field disclosure or credential/bearer-token exposure if affected configuration paths are reachable.
+- **Severity:** High.
+- **Confidence:** 9/10.
+- **Recommendation:** Upgrade Mongoose and the MongoDB driver to fixed versions, synchronize the lockfile and installed tree, rerun dependency and application tests, and verify no `sanitizeProjection` or OIDC callback configuration uses affected behavior.
+
+**HIGH-07 — `ws` memory-exhaustion denial-of-service advisory**
+
+- **Location:** transitive dependency `node_modules/ws`, resolved through the current dependency tree.
+- **Evidence:** `npm audit` reports `ws >=8.0.0 <8.23.0` as high severity for unbounded automatic pong responses.
+- **Risk:** The vulnerable WebSocket implementation may consume excessive memory under crafted traffic.
+- **Impact:** Process memory exhaustion and service interruption if a reachable WebSocket path uses the vulnerable library.
+- **Severity:** High.
+- **Confidence:** 8/10.
+- **Recommendation:** Upgrade `ws` to `>=8.23.0`, verify fixed transitive resolution, and rerun `npm audit`.
+
+### Medium
+
+**MED-01 — No security headers or Helmet configuration**
+
+- **Location:** [app.js](./app.js).
+- **Evidence:** Helmet is not imported or configured, and no explicit security-header middleware is present.
+- **Risk:** The application lacks standardized CSP, frame protections, MIME sniffing protection, HSTS, and referrer policy controls at the Express layer.
+- **Impact:** Increased exposure to clickjacking, MIME confusion, and XSS-related attack impact.
+- **Severity:** Medium.
+- **Confidence:** 9/10.
+- **Recommendation:** Add Helmet with a CSP appropriate for Bootstrap, Google Fonts, Cloudinary, jsDelivr, and other deployed origins. Add HSTS at the reverse proxy/application and verify CSP does not require unsafe-inline unless unavoidable.
+
+**MED-02 — Email verification is disabled while local signup is fully activated**
+
+- **Location:** [controller/auth.js](./controller/auth.js#L7-L38), [routers/auth.js](./routers/auth.js), [utils/sendEmail.js](./utils/sendEmail.js).
+- **Evidence:** Signup generates OTP state but the email send and verification routes are commented out. `postLogIn` accepts unverified users and users can be fully authenticated.
+- **Risk:** Accounts can be created with arbitrary or unowned email addresses; verification checks do not gate application access.
+- **Impact:** Account-enumeration, abuse, spam, and false identity/profile records.
+- **Severity:** Medium.
+- **Confidence:** 10/10.
+- **Recommendation:** Re-enable verification or remove dormant OTP code. Gate unverified accounts until verification succeeds and avoid logging in local users before the verification policy is complete.
+
+**MED-03 — AI endpoint lacks prompt limits and exposes provider error text**
+
+- **Location:** [routers/ai.js](./routers/ai.js#L6-L33).
+- **Evidence:** The endpoint only rejects an empty prompt, sends the full prompt to the provider, and returns `err.message` in a 500 response.
+- **Risk:** Oversized prompts increase provider cost and memory/time usage; provider implementation details may leak.
+- **Impact:** API cost abuse, denial of service, and internal information disclosure.
+- **Severity:** Medium.
+- **Confidence:** 9/10.
+- **Recommendation:** Enforce a strict prompt character limit, validate JSON shape, add usage quotas and timeouts, and return a generic provider-error response while logging details server-side.
+
+**MED-04 — Report submission trusts target IDs and Referer for external redirects**
+
+- **Location:** [controller/report.js](./controller/report.js), [models/reports.js](./models/reports.js), [views/UI_MAIN/questionView.ejs](./views/UI_MAIN/questionView.ejs#L344-L382).
+- **Evidence:** Report POST has no target/relationship validation, and `res.redirect(req.headers.referer || "/question")` accepts an attacker-controlled Referer header.
+- **Risk:** External or malformed report targets can be stored, and authenticated requests can be redirected to arbitrary origins.
+- **Impact:** Open redirect, moderation queue pollution, and unreliable report linkage.
+- **Severity:** Medium.
+- **Confidence:** 9/10.
+- **Recommendation:** Validate `targetId` and `reportOn` against existing Question/Answer records, restrict `reason` to an allowed set and length, and redirect only to a fixed local path or allowlisted same-origin path.
+
+**MED-05 — Public cron endpoint is unauthenticated**
+
+- **Location:** [app.js](./app.js#L112-L123).
+- **Evidence:** `/api/execute-cron-task` is accessible to every caller and only writes a success log.
+- **Risk:** External parties can trigger repeated calls and log noise.
+- **Impact:** Operational noise, monitoring degradation, or abuse if the endpoint is later expanded.
+- **Severity:** Medium.
+- **Confidence:** 10/10.
+- **Recommendation:** Require a deployment-provided secret or signed scheduler authentication, or remove the endpoint if no external cron service uses it.
+
+**MED-06 — Bulk deletion paths bypass model post-delete hooks and can leave reports**
+
+- **Location:** [controller/department.js](./controller/department.js#L381-L447), [models/questionSchema.js](./models/questionSchema.js), [models/questionAnswer.js](./models/questionAnswer.js).
+- **Evidence:** Subject deletion uses `Question.deleteMany` and `QuestionAnswer.deleteMany`, bypassing `findOneAndDelete` post hooks that normally remove Report documents.
+- **Risk:** Reports can remain with `targetId` values that no longer resolve.
+- **Impact:** Orphaned moderation records, broken dynamic populate, and database integrity drift.
+- **Severity:** Medium.
+- **Confidence:** 10/10.
+- **Recommendation:** Before bulk deletion, delete or archive reports for every affected question/answer ID in the same transactional workflow. Use MongoDB transactions for the complete mutation.
+
+**MED-07 — The global error handler can expose database/provider messages**
+
+- **Location:** [app.js](./app.js#L139-L147), [routers/ai.js](./routers/ai.js), [utils/middleware.js](./utils/middleware.js).
+- **Evidence:** An unrecognized error is passed to the handler, which renders `err.message`; provider and database errors may be included. The AI route also directly returns provider `err.message`.
+- **Risk:** Stack-independent error text can disclose configuration, identifiers, database behavior, or provider details.
+- **Impact:** Reconnaissance and targeted follow-on attacks.
+- **Severity:** Medium.
+- **Confidence:** 8/10.
+- **Recommendation:** Map known errors to safe messages/statuses and log full details only server-side. Render generic 500 text for unexpected exceptions.
+
+**MED-08 — No MongoDB pagination or result limits**
+
+- **Location:** [controller/question.js](./controller/question.js#L51), [controller/dashboard.js](./controller/dashboard.js), [controller/department.js](./controller/department.js#L99), [controller/department.js](./controller/department.js#L381).
+- **Evidence:** Questions, reports, subjects, and subject deletion queries can load every matching document and populate relationships.
+- **Risk:** Data volume increases memory use and response latency; dashboard/admin operations can become expensive.
+- **Impact:** Timeout, memory pressure, and denial of service as the archive grows.
+- **Severity:** Medium.
+- **Confidence:** 10/10.
+- **Recommendation:** Add indexed cursor/offset pagination, bounded response fields, and explicit limits. Add pagination to question lists and admin reports.
+
+**MED-09 — Dependency advisories remain unresolved**
+
+- **Location:** [package.json](./package.json), [package-lock.json](./package-lock.json).
+- **Evidence:** The current `npm audit` reports 1 Critical, 2 High, 7 Moderate, and 0 Low advisories. It includes `cross-spawn`, Mongoose, `ws`, minimatch, semver, protobufjs, MongoDB, ESLint tooling, and Nodemon.
+- **Risk:** Known vulnerabilities remain in runtime or build tooling.
+- **Impact:** Ranges include command injection, denial of service, field disclosure, and OIDC credential exposure.
+- **Severity:** Medium to Critical.
+- **Confidence:** 10/10.
+- **Recommendation:** Run scoped updates that resolve fixed ranges, starting with `cross-spawn`, Mongoose, `ws`, and then the Moderate advisories. Re-run both audit and tests after each dependency batch.
+
+### Low
+
+**LOW-01 — Test suite has two failing security/validation assertions**
+
+- **Location:** [tests/security.test.js](./tests/security.test.js).
+- **Evidence:** The valid Joi fixture omits required `examType`, `batch`, `year`, and `session` fields. The isAdmin test supplies no `isAuthenticated` function and creates asynchronous activity after the test ends.
+- **Risk:** Tests do not provide a trustworthy pass/fail gate and may hide regressions.
+- **Impact:** Reduced confidence in production changes.
+- **Severity:** Low.
+- **Confidence:** 10/10.
+- **Recommendation:** Update fixtures and mocks, test real middleware behavior, and require the security suite to pass in CI.
+
+**LOW-02 — XSS rendering is mostly escaped, but dynamic link/image data should be allowlisted**
+
+- **Location:** [views/UI_MAIN/questionView.ejs](./views/UI_MAIN/questionView.ejs), [views/UI_MAIN/home.ejs](./views/UI_MAIN/home.ejs), [views/ADMIN/dashboard.ejs](./views/ADMIN/dashboard.ejs).
+- **Evidence:** EJS `<%= ... %>` is used for user/database content, and no `<%-` is used with user fields. However, uploaded Cloudinary URLs and profile image URLs are inserted directly into `href/src`.
+- **Risk:** If legacy or malformed URL fields contain `javascript:` or unexpected schemes, browser behavior could vary; stored URL validation is not schema-wide.
+- **Impact:** Possible script or phishing link rendering, though no concrete stored-XSS sink was confirmed.
+- **Severity:** Low.
+- **Confidence:** 7/10.
+- **Recommendation:** Store and validate URLs with HTTPS-only URL rules, restrict Cloudinary-hosted assets, and centralize output/link rendering.
+
+## Updated Architecture Review
+
+### What is good
+
+- Authentication and ownership middleware are present for question/answer editing and deletion.
+- Admin routes consistently use `isLoggedIn` and `isAdmin`.
+- Question and answer upload flows include Multer size limits and signature checks.
+- Cloudinary public IDs are random and filenames are not reused.
+- EJS database/user content is generally escaped with `<%= ... %>`.
+- Taxonomy merge functions use MongoDB sessions and reference-integrity assertions.
+- Passwords are handled through Passport Local Mongoose rather than custom plaintext storage.
+- Session data is stored in MongoDB rather than only in process memory.
+
+### What could be improved
+
+- Add CSRF, Helmet, HTTPS, cookie, and proxy configuration.
+- Separate destructive admin operations from ordinary CRUD and add transaction/confirmation patterns.
+- Add validation boundaries to reports, AI prompts, and route relationship parameters.
+- Replace unbounded list queries with pagination.
+- Complete or remove email verification and stale OTP code.
+- Expand tests beyond simple unit fixtures and run them in CI.
+- Move Cloudinary cleanup and database mutations into consistent transaction/rollback sequences.
+
+## Updated Database Audit
+
+### Findings
+
+- Mongoose and taxonomic indexes exist for common question, department, subject, and ownership relationships.
+- The subject-delete and bulk-delete paths can bypass hooks and create orphan reports.
+- `QuestionAnswer.question` and report `targetId` relationships need stronger application validation.
+- Question, report, and answer lists are unpaginated.
+- There are no visible MongoDB collection-level schema constraints or migration/test database setup for every relationship.
+- Transactions are used for taxonomy merge operations but not for destructive subject deletion or question/answer deletion.
+
+### Recommendations
+
+- Delete or archive reports before deleting targets.
+- Use transactions for subject deletion and question/answer cascade operations.
+- Add indexes for report lookup fields and pagination sort fields.
+- Verify `QuestionAnswer.question` matches its parent question.
+- Add migrations/checks for orphan documents and stale report targets.
+- Add `maxlength` and validation to report reasons and answer text fields.
+
+## Updated Performance Audit
+
+### Findings
+
+- Question index queries return every matching question and populate owner, department, and subject.
+- Admin dashboard loads every report and populates dynamic targets.
+- Subject deletion loads every matching question and populated answer in memory.
+- Upload files are held in memory, limited to 15 MB images and 5 MB PDFs; four images plus PDF can consume meaningful server memory.
+- Public static assets include a large demo/asset tree.
+- The search filter uses a regular expression built from user input, although it escapes only no special characters due to its own sanitization path. No pagination or index on tags was found.
+
+### Recommendations
+
+- Add `.lean()`, projections, pagination, and stable sort indexes.
+- Stream or increase limits only after load testing; consider Cloudinary signed uploads for large media.
+- Remove unneeded public demo assets from deployment.
+- Add an index for tag searches or use a dedicated search index/service.
+- Add request timeout and provider timeout controls for AI calls.
+
+## Updated Frontend Audit
+
+### Findings
+
+- Most user/database text is escaped through EJS.
+- Forms use Bootstrap validation and no visible inline error sanitization issue.
+- Dynamic report, answer, question, and taxonomy controls have confirmation dialogs for destructive actions.
+- The `isAuthor` UI check can access `answer.author._id` without the same null guard in some templates, although server-side data is expected to be populated.
+- The test suite's question fixture and admin middleware mock indicate weak browser/security test coverage.
+
+### Recommendations
+
+- Add null-safe template access consistently.
+- Add confirmation and undo/audit records for administrative destructive operations.
+- Add CSP-compatible form and script structure if inline handlers remain.
+- Add keyboard, label, focus, and contrast checks to the admin dashboard and file upload forms.
+- Replace fixed layout/demo assets with optimized production assets where possible.
+
+## Updated Code Quality Audit
+
+### Findings
+
+- [controller/department.js](./controller/department.js) and [controller/question.js](./controller/question.js) contain long, mixed database/cloud operation functions.
+- There are duplicate taxonomy resolution and merge helpers.
+- Some commented-out authentication and email code remains active only in comments.
+- `next` and async error handling are inconsistent in multiple functions.
+- The test suite contains fixture and mock defects.
+- Several imports are unused or duplicated.
+- Destructive operations mix Cloudinary deletion, database mutation, flash messages, and redirects.
+
+### Recommendations
+
+- Preserve behavior while extracting shared cleanup and transaction helpers.
+- Add standardized async error handling and remove stale OTP/commented implementations.
+- Separate moderation, taxonomy, storage, and persistence responsibilities.
+- Introduce integration tests for route authorization and ownership.
+
+## Updated Dependencies Audit
+
+Current `npm audit` summary:
+
+- **Critical:** 1
+- **High:** 2
+- **Moderate:** 7
+- **Low:** 0
+
+Principal findings:
+
+- `cross-spawn` Critical: upgrade/fixable through dependency resolution.
+- Mongoose High: current resolved `9.12.1` is below the fixed `9.12.2`.
+- `ws` High: current vulnerable range is resolved below `8.23.0`.
+- Moderate: minimatch/ReDoS and glob escaping, ESLint/Nodemon tooling, semver ReDoS, MongoDB OIDC, protobufjs recursion/malformed input.
+- `npm outdated` also shows Mongoose `9.13.6`, Cloudinary `2.12.1`, Express `5.3.0`, Brevo `6.5.0`, and Google GenAI `2.32.0` within the current major range.
+
+Recommended order:
+
+1. Fix `cross-spawn`, Mongoose, and `ws`.
+2. Run `npm ls` to verify actual resolved versions.
+3. Update ESLint/Nodemon/minimatch/semver/protobufjs and MongoDB in a separate compatibility batch.
+4. Use integration smoke tests after each batch rather than a blanket fix.
+
+## Updated Production Readiness Checklist
+
+| Area | Status | Required before public deployment |
+|---|---|---|
+| Authentication | Partial | Fix verification policy, rate limits, account enumeration, and login failure handling |
+| Authorization | Partial | Verify answer-question relationship and all ownership/admin checks |
+| HTTPS | Not verified | Force HTTPS, set secure cookies, configure proxy trust |
+| Environment variables | Partial | Keep `.env` ignored; document required names and rotation process |
+| Sessions | Partial | Add secure/SameSite cookie, longer secret, and production session settings |
+| Cookies | Not ready | Set `secure`, `sameSite`, and appropriate domain/path |
+| Uploads | Good baseline | Add malware scanning for production, transaction cleanup, and AI/size quotas |
+| Cloudinary | Partial | Reconcile database and asset cleanup in transactions |
+| MongoDB | Partial | Add pagination, indexes, orphan checks, and transaction workflows |
+| Validation | Partial | Expand report/AI/route relationship validation |
+| Logging | Not ready | Remove provider/DB error detail exposure; add structured redaction |
+| Error handling | Partial | Add generic 500 responses and server-side full logging |
+| Rate limiting | Missing | Login, signup, upload, report, vote, and AI |
+| Helmet | Missing | Add Helmet/CSP/HSTS/referrer policy |
+| CORS | Not configured | Confirm same-origin-only API use or implement explicit allowlist |
+| XSS | Low concrete risk | Retain EJS escaping and enforce URL schemes |
+| CSRF | Missing | Add synchronizer tokens/origin protection |
+| Injection | Partial | No direct `$where`/shell execution was found; retain strict ObjectId and schema validation |
+| Deployment | Not verified | Test Vercel serverless startup and MongoDB connectivity |
+
+## Updated Prioritized Fix List
+
+### Critical
+
+1. **Upgrade `cross-spawn` to a fixed resolution**
+   - File: [package-lock.json](./package-lock.json)
+   - Problem: Windows command/argument injection advisory.
+   - Reason: A build or dev process may execute unsafe spawned commands.
+   - Recommended fix: Resolve `cross-spawn >=7.1.1`, update lockfile, verify CI.
+   - Estimated difficulty: Low.
+   - Estimated risk: Low-to-medium compatibility risk.
+
+### High
+
+1. **Add CSRF protection**
+   - File: [app.js](./app.js), state-changing routers
+   - Problem: Authenticated unsafe methods have no CSRF token/origin protection.
+   - Reason: Cross-site forms can perform state changes.
+   - Recommended fix: Use CSRF middleware and embed tokens in every unsafe form.
+   - Estimated difficulty: Medium.
+   - Estimated risk: Medium.
+
+2. **Secure session/cookie and HTTPS configuration**
+   - File: [app.js](./app.js#L64-L79)
+   - Problem: Missing secure/SameSite/trust proxy/HTTPS settings.
+   - Recommended fix: Configure production cookie and proxy policy.
+   - Estimated difficulty: Low.
+   - Estimated risk: Low.
+
+3. **Add rate limiting**
+   - File: [routers/auth.js](./routers/auth.js), [routers/ai.js](./routers/ai.js), upload/report routes
+   - Problem: No throttles exist.
+   - Recommended fix: Add persistent per-IP/per-user limits.
+   - Estimated difficulty: Medium.
+   - Estimated risk: Low.
+
+4. **Fix destructive subject deletion**
+   - File: [controller/department.js](./controller/department.js#L378-L447)
+   - Problem: Bulk deletion ignores UI/server reference guard.
+   - Recommended fix: Require explicit empty-reference confirmation or block deletion.
+   - Estimated difficulty: Medium.
+   - Estimated risk: Medium.
+
+5. **Fix answer relationship authorization**
+   - File: [utils/middleware.js](./utils/middleware.js#L77-L97), [controller/answer.js](./controller/answer.js#L128-L150)
+   - Problem: Answer ownership is checked without question relationship validation.
+   - Recommended fix: Verify `answer.question` equals `id`.
+   - Estimated difficulty: Low.
+   - Estimated risk: Low.
+
+6. **Upgrade Mongoose and `ws`**
+   - Files: [package.json](./package.json), [package-lock.json](./package-lock.json)
+   - Problem: Known field-disclosure and memory-exhaustion advisories.
+   - Recommended fix: Upgrade to fixed Mongoose/MongoDB and `ws` resolutions.
+   - Estimated difficulty: Medium.
+   - Estimated risk: Medium.
+
+---
+
+# Remediation Status — 2026-12-24
+
+The user then selected the highest-severity findings for remediation. The following fixes were applied while preserving the existing application architecture:
+
+- Updated Mongoose to `9.13.6`, `cross-spawn` to `7.1.2`, and `ws` to `8.23.4`. Current `npm audit` reports **0 Critical**, **0 High**, and **6 Moderate** advisories.
+- Added a session-backed CSRF token, same-origin validation, hidden form tokens, and CSRF headers for AI and vote JSON requests.
+- Changed logout from a state-changing GET to POST and added a CSRF token.
+- Enabled secure cookies in production, `sameSite: "lax"`, and proxy trust only in production.
+- Added bounded in-memory rate limits for authentication, uploads, answers, reports, and AI requests.
+- Added a server-side guard preventing subject deletion while questions reference the subject.
+- Added answer/question relationship validation to the author middleware.
+- Limited AI prompts to 4,000 characters and replaced provider error details with a generic 500 response.
+- Fixed the two failing security-test fixtures/mocks.
+
+## Post-Fix Validation
+
+- `npm test`: 8 tests passed, 0 failed.
+- JavaScript syntax check: no syntax errors found in project JavaScript outside `node_modules`.
+- `git diff --check`: passed.
+- `npm audit`: 0 Critical, 0 High, 6 Moderate, 0 Low.
+- Remaining Moderate findings are in ESLint/Nodemon/minimatch, semver, and protobufjs tooling/transitive dependencies.
+
+The remaining Moderate dependency advisories are not application-source findings and should be handled in a separate compatibility pass. Helmet/CSP, full email-verification behavior, and external deployment/production testing remain follow-up items.
+
+## Helmet/CSP/HSTS Update — 2026-12-25
+
+- Helmet 9 is registered as application middleware.
+- CSP directives allow same-origin resources, jsDelivr, Google Fonts, Cloudinary, Unsplash, and Google profile images while blocking objects and restricting frames.
+- Inline scripts/styles and inline event handlers remain allowed for compatibility; this is a current CSP limitation and is less strict than nonce-based CSP.
+- HSTS is explicitly enabled only in `NODE_ENV=production` with a one-year max age, subdomain inclusion, and preload intent.

@@ -17,12 +17,20 @@ const {
   editQuestionsForm,
   postUpdatedQuestion,
 } = require("../controller/question");
+const { createRateLimiter } = require("../utils/rateLimit");
+
+const uploadLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyPrefix: "question-upload",
+});
 
 router
   .route("/")
   .get(wrapAsync(index))
   .post(
     isLoggedIn,
+    uploadLimiter,
     handleUploadAndSizeCheck,
     validateQuestion,
     uploadFilesToCloudinary,
@@ -44,6 +52,7 @@ router
   .route("/:id/update")
   .put(
     isLoggedIn,
+    uploadLimiter,
     isOwner,
     handleUploadAndSizeCheck,
     validateQuestion,

@@ -112,18 +112,14 @@ module.exports.postQuestion = async (req, res, next) => {
   res.redirect("/question");
 };
 
-module.exports.formForPostQuestion = async (req, res, next) => {
-  try {
-    const departments = await Department.find({}).sort({ name: 1 }).lean();
-    const subjects = await Subject.find({}).sort({ name: 1 }).lean();
+module.exports.formForPostQuestion = async (req, res) => {
+  const departments = await Department.find({}).sort({ name: 1 }).lean();
+  const subjects = await Subject.find({}).sort({ name: 1 }).lean();
 
-    res.render("UI_MAIN/create_question.ejs", {
-      departments,
-      subjectName: subjects,
-    });
-  } catch (err) {
-    next(err);
-  }
+  res.render("UI_MAIN/create_question.ejs", {
+    departments,
+    subjectName: subjects,
+  });
 };
 
 module.exports.detailQuestion = async (req, res) => {

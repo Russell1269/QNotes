@@ -15,6 +15,9 @@ const methodOverride = require("method-override");
 const engine = require("ejs-mate");
 const cookieParser = require("cookie-parser");
 const morgan = require("morgan");
+const crypto = require("node:crypto");
+const helmet = require("helmet");
+const { helmetCSP } = require("./utils/helmetCSP");
 //dns server configaration
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
@@ -33,6 +36,19 @@ const aiRouter = require("./routers/ai");
 const departmentRouter = require("./routers/department");
 //app-configaration
 const app = express();
+app.use(
+  helmet({
+    ...helmetCSP,
+    strictTransportSecurity:
+      process.env.NODE_ENV === "production"
+        ? {
+            maxAge: 31536000,
+            includeSubDomains: true,
+            preload: true,
+          }
+        : false,
+  }),
+);
 const port = process.env.PORT || 8080;
 const dbUrl = process.env.ATLAS_DB_URL;
 const localUrl = "mongodb://127.0.0.1:27017/qnotes";
@@ -60,6 +76,9 @@ app.use(express.json());
 app.use(methodOverride("_method"));
 app.use(express.static(path.join(__dirname, "public")));
 app.use(cookieParser(process.env.SESSION_SECRECT));
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
 
 //session-middleware
 const sessionOption = {
@@ -70,6 +89,8 @@ const sessionOption = {
     expires: Date.now() + 1000 * 60 * 60 * 24 * 3,
     maxAge: 1000 * 60 * 60 * 24 * 3,
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
   },
   store: MongoStore.create({
     mongoUrl: databaseUrl,
@@ -86,6 +107,39 @@ app.use(flash());
 //passport-initiation
 app.use(passport.initialize());
 app.use(passport.session());
+
+app.use((req, res, next) => {
+  if (!req.session.csrfToken) {
+    req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+  }
+  res.locals.csrfToken = req.session.csrfToken;
+
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    const suppliedToken =
+      req.get("x-csrf-token") || req.body?.["_csrf"] || req.get("csrf-token");
+    const origin = req.get("origin");
+    const host = req.get("host");
+    let sameOrigin = false;
+    if (origin && host) {
+      try {
+        sameOrigin = new URL(origin).host === host;
+      } catch (_) {
+        sameOrigin = false;
+      }
+    }
+    if (
+      !sameOrigin &&
+      (typeof suppliedToken !== "string" ||
+        suppliedToken !== req.session.csrfToken)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Invalid CSRF token.",
+      });
+    }
+  }
+  next();
+});
 
 //response and local variable
 app.use((req, res, next) => {

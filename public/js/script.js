@@ -24,6 +24,9 @@ function openReportModal(targetId, reportOnType) {
 //vote
 async function submitVote(questionId, answerId, voteType) {
   try {
+    const csrfToken = document
+      .querySelector('meta[name="csrf-token"]')
+      ?.getAttribute("content");
     // 1. Send the POST request to your backend route
     const response = await fetch(
       `/question/${questionId}/answer/${answerId}/vote`,
@@ -31,6 +34,7 @@ async function submitVote(questionId, answerId, voteType) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken || "",
         },
         body: JSON.stringify({ voteType: voteType }), // Matches 'voteType' extracted in your backend
       },

@@ -41,7 +41,13 @@ function requestAiSolution() {
 
   fetch("/ai/ai-solve", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token":
+        document
+          .querySelector('meta[name="csrf-token"]')
+          ?.getAttribute("content") || "",
+    },
     body: JSON.stringify({ prompt: questionText }),
   })
     .then((response) => {

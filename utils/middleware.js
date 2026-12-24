@@ -83,6 +83,10 @@ module.exports.isAuthor = async (req, res, next) => {
     req.flash("error", "Answer not found.");
     return next(new ExpressError(404, "Answer not found."));
   }
+  if (!aData.question || !aData.question.equals(id)) {
+    req.flash("error", "Answer does not belong to this question.");
+    return next(new ExpressError(404, "Answer not found."));
+  }
   if (
     (!aData.author ||
       !aData.author._id.equals(res.locals.currentUser._id)) &&

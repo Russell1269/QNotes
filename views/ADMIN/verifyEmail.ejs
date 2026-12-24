@@ -13,6 +13,7 @@
         </div>
 
         <form action="/verify-email" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <div class="mb-4">
             <label for="otpInput" class="form-label text-muted small fw-bold tracking-wider text-uppercase">Enter OTP code <span class="required-star" aria-hidden="true">*</span></label>
             <input id="otpInput" type="text" name="otpInput" class="form-control form-control-lg text-center fw-bold shadow-none" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code" required style="letter-spacing: 0.3em; font-size: 1.5rem;">

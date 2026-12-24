@@ -7,7 +7,7 @@
     "migrate:taxonomy": "node init/migrateTaxonomy.js",
     "merge:taxonomy": "node init/mergeDepartment.js",
     "seed:taxonomy": "node init/initDB.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",
@@ -20,15 +20,17 @@
     "cloudinary": "^2.10.0",
     "connect-mongo": "^6.0.0",
     "cookie-parser": "^1.4.7",
+    "cross-spawn": "^7.1.2",
     "dotenv": "^17.4.2",
     "ejs": "^6.0.1",
     "ejs-mate": "^4.0.0",
     "eslint": "^10.7.0",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
     "joi": "^18.3.2",
     "method-override": "^3.0.0",
-    "mongoose": "^9.12.1",
+    "mongoose": "^9.13.6",
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
     "nodemon": "^3.1.14",
@@ -38,6 +40,7 @@
     "passport-local": "^1.0.0",
     "passport-local-mongoose": "^9.1.0",
     "path": "^0.12.7",
-    "router": "^2.2.0"
+    "router": "^2.2.0",
+    "ws": "^8.23.4"
   }
 }

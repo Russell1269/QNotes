@@ -15,12 +15,20 @@ const {
   vote,
   redirectAnswer,
 } = require("../controller/answer");
+const { createRateLimiter } = require("../utils/rateLimit");
+
+const answerLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyPrefix: "answer",
+});
 
 router
   .route("/")
   .get(redirectAnswer)
   .post(
     isLoggedIn,
+    answerLimiter,
     handleUploadAndSizeCheck,
     validateQuestionAnswer,
     uploadFilesToCloudinary,
@@ -31,6 +39,7 @@ router
   .route("/:answerId")
   .put(
     isLoggedIn,
+    answerLimiter,
     isAuthor,
     handleUploadAndSizeCheck,
     validateQuestionAnswer,
