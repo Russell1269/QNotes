@@ -9,16 +9,33 @@ function toggleEditMode(answerId) {
   }
 }
 
-function openReportModal(targetId, reportOnType) {
-  // মডালের ভেতরের হিডেন ইনপুট ফিল্ডগুলো খুঁজে বের করা
-  document.getElementById("reportTargetId").value = targetId;
-  document.getElementById("reportOnType").value = reportOnType;
+// function openReportModal(targetId, reportOnType) {
+//   document.getElementById("reportTargetId").value = targetId;
+//   document.getElementById("reportOnType").value = reportOnType;
 
-  // বুটস্ট্র্যাপ মডালটি স্ক্রিনে শো করানো
-  const reportModal = new bootstrap.Modal(
-    document.getElementById("reportItemModal"),
-  );
-  reportModal.show();
+//   const reportModal = new bootstrap.Modal(
+//     document.getElementById("reportItemModal"),
+//   );
+//   reportModal.show();
+// }
+
+// document.querySelectorAll(".js-open-report-modal").forEach((button) => {
+//   button.addEventListener("click", () => {
+//     openReportModal(button.dataset.targetId, button.dataset.reportOn);
+//   });
+// });
+
+const reportModalE1 = document.getElementById("reportItemModal");
+
+if (reportModalE1) {
+  reportModalE1.addEventListener("show.bs.modal", (event) => {
+    const button = event.relatedTarget;
+    const targetId = button.getAttribute("data-target-id");
+    const reportOnType = button.getAttribute("data-report-type");
+
+    document.getElementById("reportTargetId").value = targetId;
+    document.getElementById("reportOnType").value = reportOnType;
+  });
 }
 
 //vote
@@ -130,7 +147,9 @@ function changeAnsPreview(thumbElement, answerId) {
 
 const documentFileInput = document.getElementById("fileUrl");
 if (documentFileInput) {
-  documentFileInput.addEventListener("change", (event) => validateSize(event, 5));
+  documentFileInput.addEventListener("change", (event) =>
+    validateSize(event, 5),
+  );
 }
 
 const imageFileInput = document.getElementById("imageUrl");

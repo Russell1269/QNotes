@@ -58,7 +58,7 @@ module.exports.getVerifyEmail = (req, res) => {
   res.render("ADMIN/verifyEmail.ejs");
 };
 
-module.exports.postVerifyEmail = async (req, res) => {
+module.exports.postVerifyEmail = async (req, res, next) => {
   const { otpInput } = req.body;
   const userId = req.session.verifyUserId;
 
@@ -66,7 +66,7 @@ module.exports.postVerifyEmail = async (req, res) => {
 
   if (!user) {
     req.flash("error", "User not found.");
-    return res.redirect("/register");
+    return res.redirect("/signup");
   }
 
   // ওটিপি কোড এবং মেয়াদ চেক করা
