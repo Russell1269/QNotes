@@ -6,6 +6,8 @@ const {
   isAuthor,
   handleUploadAndSizeCheck,
   uploadFilesToCloudinary,
+  csrfProtection,
+  verifyCsrfToken
 } = require("../utils/middleware");
 const wrapAsync = require("../utils/wrapAsync");
 const {
@@ -30,6 +32,7 @@ router
     isLoggedIn,
     answerLimiter,
     handleUploadAndSizeCheck,
+    verifyCsrfToken,
     validateQuestionAnswer,
     uploadFilesToCloudinary,
     wrapAsync(postAnswer),
@@ -42,6 +45,7 @@ router
     answerLimiter,
     isAuthor,
     handleUploadAndSizeCheck,
+    verifyCsrfToken,
     validateQuestionAnswer,
     uploadFilesToCloudinary,
     wrapAsync(editAnswer),

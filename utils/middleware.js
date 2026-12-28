@@ -4,6 +4,7 @@ const ExpressError = require("./ExpressError");
 const Question = require("../models/questionSchema");
 const Answer = require("../models/questionAnswer");
 const multer = require("multer");
+const crypto = require("node:crypto");
 const {
   MAX_IMAGE_SIZE,
   MAX_PDF_SIZE,
@@ -88,8 +89,7 @@ module.exports.isAuthor = async (req, res, next) => {
     return next(new ExpressError(404, "Answer not found."));
   }
   if (
-    (!aData.author ||
-      !aData.author._id.equals(res.locals.currentUser._id)) &&
+    (!aData.author || !aData.author._id.equals(res.locals.currentUser._id)) &&
     req.user.role !== "admin"
   ) {
     req.flash("error", "You are not the author of this.");
@@ -138,9 +138,7 @@ module.exports.handleUploadAndSizeCheck = (req, res, next) => {
         ["LIMIT_FILE_SIZE", "LIMIT_FIELD_VALUE", "LIMIT_PART_COUNT"].includes(
           err.code,
         );
-      const status = isUploadTooLarge
-        ? 413
-        : 400;
+      const status = isUploadTooLarge ? 413 : 400;
       const message = isUploadTooLarge
         ? err.code === "LIMIT_FILE_SIZE"
           ? "Each image must be 15 MB or smaller; PDFs must be 5 MB or smaller."
@@ -208,4 +206,49 @@ module.exports.uploadFilesToCloudinary = async (req, res, next) => {
     req.flash("error", "File upload failed. Please try again.");
     next(new ExpressError(502, "File upload failed. Please try again."));
   }
+};
+
+//cross site request forgery protection
+module.exports.csrfProtection = (req, res, next) => {
+  if (!req.session.csrfToken) {
+    req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+  }
+
+  res.locals.csrfToken = req.session.csrfToken;
+  next();
+};
+
+//csrf verify only middleware for specific routes
+module.exports.verifyCsrfToken = (req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+
+  const suppliedToken =
+    req.get("x-csrf-token") ||
+    req.body?.["_csrf"] ||
+    req.query?._csrf;
+  const origin = req.get("origin");
+  const host = req.get("host");
+  let sameOrigin = false;
+  if (origin && host) {
+    try {
+      sameOrigin = new URL(origin).host === host;
+    } catch (_) {
+      sameOrigin = false;
+    }
+  }
+  if (
+    !sameOrigin &&
+    (typeof suppliedToken !== "string" ||
+      suppliedToken !== req.session.csrfToken)
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Invalid CSRF token.",
+    });
+  }
+
+  if(req.body && req.body._csrf) {
+    delete req.body._csrf;
+  }
+  next();
 };

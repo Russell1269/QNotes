@@ -15,7 +15,7 @@ const methodOverride = require("method-override");
 const engine = require("ejs-mate");
 const cookieParser = require("cookie-parser");
 const morgan = require("morgan");
-const crypto = require("node:crypto");
+// const crypto = require("node:crypto");
 const helmet = require("helmet");
 const { helmetCSP } = require("./utils/helmetCSP");
 //dns server configaration
@@ -69,9 +69,10 @@ const {
   isLoggedIn,
   saveRedirectUrl,
   isProfileComplete,
+  csrfProtection,
 } = require("./utils/middleware");
 const { find } = require("./models/user");
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true })); //can not perse multipart/form-data, for that we need multer
 app.use(express.json());
 app.use(methodOverride("_method"));
 app.use(express.static(path.join(__dirname, "public")));
@@ -107,39 +108,40 @@ app.use(flash());
 //passport-initiation
 app.use(passport.initialize());
 app.use(passport.session());
+app.use(csrfProtection);
 
-app.use((req, res, next) => {
-  if (!req.session.csrfToken) {
-    req.session.csrfToken = crypto.randomBytes(32).toString("hex");
-  }
-  res.locals.csrfToken = req.session.csrfToken;
+// app.use((req, res, next) => {
+//   if (!req.session.csrfToken) {
+//     req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+//   }
+//   res.locals.csrfToken = req.session.csrfToken;
 
-  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-    const suppliedToken =
-      req.get("x-csrf-token") || req.body?.["_csrf"] || req.get("csrf-token");
-    const origin = req.get("origin");
-    const host = req.get("host");
-    let sameOrigin = false;
-    if (origin && host) {
-      try {
-        sameOrigin = new URL(origin).host === host;
-      } catch (_) {
-        sameOrigin = false;
-      }
-    }
-    if (
-      !sameOrigin &&
-      (typeof suppliedToken !== "string" ||
-        suppliedToken !== req.session.csrfToken)
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "Invalid CSRF token.",
-      });
-    }
-  }
-  next();
-});
+//   if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+//     const suppliedToken =
+//       req.get("x-csrf-token") || req.body?.["_csrf"] || req.get("csrf-token");
+//     const origin = req.get("origin");
+//     const host = req.get("host");
+//     let sameOrigin = false;
+//     if (origin && host) {
+//       try {
+//         sameOrigin = new URL(origin).host === host;
+//       } catch (_) {
+//         sameOrigin = false;
+//       }
+//     }
+//     if (
+//       !sameOrigin &&
+//       (typeof suppliedToken !== "string" ||
+//         suppliedToken !== req.session.csrfToken)
+//     ) {
+//       return res.status(403).json({
+//         success: false,
+//         message: "Invalid CSRF token.",
+//       });
+//     }
+//   }
+//   next();
+// });
 
 //response and local variable
 app.use((req, res, next) => {
