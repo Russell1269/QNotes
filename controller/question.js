@@ -12,6 +12,7 @@ const {
   getUploadedPdf,
   rollbackUploadedFiles,
 } = require("../config/upload");
+const  client = require("../config/redisClient");
 const { resolveTaxonomy } = require("../utils/taxonomy");
 
 module.exports.index = async (req, res, next) => {
@@ -48,15 +49,44 @@ module.exports.index = async (req, res, next) => {
     }
   }
 
+//creating unique cache key for every search query based on the query parameters
+  const cacheKey = `questions:index:${JSON.stringify({
+    tag: tag ? tag.trim().toLowerCase() : "",
+    department: query.department || "",
+    subject: query.subject || "",
+  })}`;
+
+    try {
+    // ২. প্রথমে Redis-এ ডাটা আছে কিনা চেক করা
+    const cachedData = await client.get(cacheKey);
+    if (cachedData) {
+      return res.render("UI_MAIN/home.ejs", {
+        questions: JSON.parse(cachedData), // স্ট্রিং থেকে আবার অবজেক্টে রূপান্তর
+        currentSearchTag: tag || "",
+      });
+    }
+  } catch (err) {
+    console.error("Redis Get Error:", err);
+    // Redis ডাউন থাকলেও যেন অ্যাপ ক্র্যাশ না করে, তাই নিচের ডাটাবেজ কোড চলবে
+  }
+
   let data = await Questions.find(query)
     .populate("owner")
     .populate("department", "name slug")
     .populate("subject", "name slug")
-    .sort({ year: -1, session: -1 });
+    .sort({ year: -1, session: -1 })
+    .lean();
 
   if (!data) {
     req.flash("error", "Something went wrong");
     next(new ExpressError(500, "Internal Server Error."));
+  }
+
+ try {
+    // ৪. MongoDB থেকে পাওয়া ডাটা Redis-এ সেভ করা (১ ঘণ্টার বা ৩৬০০ সেকেন্ডের জন্য)
+    await client.setEx(cacheKey, 600, JSON.stringify(data));
+  } catch (err) {
+    console.error("Redis Set Error:", err);
   }
 
   res.render("UI_MAIN/home.ejs", {
