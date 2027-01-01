@@ -7,6 +7,7 @@ const {
   isOwner,
   handleUploadAndSizeCheck,
   uploadFilesToCloudinary,
+  verifyCsrfToken,
 } = require("../utils/middleware");
 const {
   index,
@@ -32,6 +33,7 @@ router
     isLoggedIn,
     uploadLimiter,
     handleUploadAndSizeCheck,
+    verifyCsrfToken,
     validateQuestion,
     uploadFilesToCloudinary,
     wrapAsync(postQuestion),
@@ -42,7 +44,12 @@ router.route("/new").get(isLoggedIn, formForPostQuestion);
 router
   .route("/:id")
   .get(wrapAsync(detailQuestion))
-  .delete(isLoggedIn, isOwner, wrapAsync(deleteQuestionItsAssociates));
+  .delete(
+    isLoggedIn,
+    isOwner,
+    verifyCsrfToken,
+    wrapAsync(deleteQuestionItsAssociates),
+  );
 
 router
   .route("/:id/edit")
@@ -55,6 +62,7 @@ router
     uploadLimiter,
     isOwner,
     handleUploadAndSizeCheck,
+    verifyCsrfToken,
     validateQuestion,
     uploadFilesToCloudinary,
     wrapAsync(postUpdatedQuestion),

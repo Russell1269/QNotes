@@ -12,81 +12,64 @@ const {
   getUploadedPdf,
   rollbackUploadedFiles,
 } = require("../config/upload");
-const  client = require("../config/redisClient");
+const client = require("../config/redisClient");
+const { getOrSetCache, clearCache } = require("../utils/cacheHelper");
 const { resolveTaxonomy } = require("../utils/taxonomy");
+const escapeRegex = (text) => text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
 
 module.exports.index = async (req, res, next) => {
-  let { tag } = req.query;
+  let { tag, department, subject } = req.query;
   const query = {};
 
-  if (typeof tag === "string" && tag.trim() !== "") {
-    const searchTag = tag.trim().toLowerCase();
-    query.tags = { $in: [new RegExp(searchTag, "i")] };
+  const cleanTag = typeof tag === "string" ? tag.trim().toLowerCase() : "";
+
+  if (cleanTag !== "") {
+    query.tags = { $in: [new RegExp(escapeRegex(cleanTag), "i")] };
   }
 
-  for (const field of ["department", "subject"]) {
-    if (req.query[field]) {
-      if (
-        typeof req.query[field] !== "string" ||
-        !mongoose.isValidObjectId(req.query[field])
-      ) {
-        throw new ExpressError(400, `Invalid ${field} filter.`);
+  for (const [field, value] of Object.entries({ department, subject })) {
+    if (value) {
+      if (typeof value !== "string" || !mongoose.isValidObjectId(value)) {
+        return next(new ExpressError(400, `Invalid ${field} filter.`));
       }
-      query[field] = req.query[field];
+      query[field] = value;
     }
   }
 
-  if (query.subject && query.department) {
-    const subjectMatchesDepartment = await Subject.exists({
-      _id: query.subject,
-      department: query.department,
-    });
-    if (!subjectMatchesDepartment) {
-      throw new ExpressError(
-        400,
-        "The selected subject does not belong to the selected department.",
-      );
-    }
-  }
-
-//creating unique cache key for every search query based on the query parameters
+  //creating unique cache key for every search query based on the query parameters
   const cacheKey = `questions:index:${JSON.stringify({
     tag: tag ? tag.trim().toLowerCase() : "",
     department: query.department || "",
     subject: query.subject || "",
   })}`;
 
-    try {
-    // ২. প্রথমে Redis-এ ডাটা আছে কিনা চেক করা
-    const cachedData = await client.get(cacheKey);
-    if (cachedData) {
-      return res.render("UI_MAIN/home.ejs", {
-        questions: JSON.parse(cachedData), // স্ট্রিং থেকে আবার অবজেক্টে রূপান্তর
-        currentSearchTag: tag || "",
+  const data = await getOrSetCache(cacheKey, 600, async () => {
+    if (query.subject && query.department) {
+      const subjectMatchesDepartment = await Subject.exists({
+        _id: query.subject,
+        department: query.department,
       });
+      if (!subjectMatchesDepartment) {
+        return next(
+          new ExpressError(
+            400,
+            "The selected subject does not belong to the selected department.",
+          ),
+        );
+      }
     }
-  } catch (err) {
-    console.error("Redis Get Error:", err);
-    // Redis ডাউন থাকলেও যেন অ্যাপ ক্র্যাশ না করে, তাই নিচের ডাটাবেজ কোড চলবে
-  }
 
-  let data = await Questions.find(query)
-    .populate("owner")
-    .populate("department", "name slug")
-    .populate("subject", "name slug")
-    .sort({ year: -1, session: -1 })
-    .lean();
+    return await Questions.find(query)
+      .populate("owner")
+      .populate("department", "name slug")
+      .populate("subject", "name slug")
+      .sort({ year: -1, session: -1 })
+      .lean();
+  });
 
   if (!data) {
     req.flash("error", "Something went wrong");
-    next(new ExpressError(500, "Internal Server Error."));
-  }
-
- try {
-    // ৪. MongoDB থেকে পাওয়া ডাটা Redis-এ সেভ করা (১ ঘণ্টার বা ৩৬০০ সেকেন্ডের জন্য)
-    await client.setEx(cacheKey, 600, JSON.stringify(data));
-  } catch (err) {
-    console.error("Redis Set Error:", err);
+    return next(new ExpressError(500, "Internal Server Error."));
   }
 
   res.render("UI_MAIN/home.ejs", {
@@ -110,17 +93,25 @@ module.exports.postQuestion = async (req, res, next) => {
 
   // Process the tags string into an array of strings split by commas (e.g., "bba, math" -> ["bba", "math"])
   let tagsArray = [];
-  if (tags && tags.trim() !== "") {
-    tagsArray = tags.split(",").map((tag) => tag.trim());
+
+  if (typeof tags === "string" && tags.trim() !== "") {
+    tagsArray = [
+      ...new Set(
+        tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter((tag) => tag !== ""),
+      ),
+    ];
   }
 
-  let newQuestion;
   try {
     const { department, subject } = await resolveTaxonomy(
       departmentName,
       subjectName,
     );
-    newQuestion = new Questions({
+
+    const newQuestion = new Questions({
       title,
       examType,
       batch,
@@ -135,11 +126,19 @@ module.exports.postQuestion = async (req, res, next) => {
       owner: req.user._id,
     });
     await newQuestion.save();
+
+    await clearCache([
+      "questions:index:*",
+      `qnotes:departments`,
+      `qnotes:dept:${department._id}:subj:*`,
+      `qnotes:dept:${department._id}:subj:*:questions`,
+    ]);
+    req.flash("success", "You successfully upload a question");
+    res.redirect("/question");
   } catch (error) {
     await rollbackUploadedFiles(req, error);
+    return next(error);
   }
-  req.flash("success", "You successfully upload a question");
-  res.redirect("/question");
 };
 
 module.exports.formForPostQuestion = async (req, res) => {
@@ -175,10 +174,12 @@ module.exports.detailQuestion = async (req, res) => {
 module.exports.deleteQuestionItsAssociates = async (req, res) => {
   let { id } = req.params;
   const question = await Questions.findById(id).populate("answers");
+
   if (!question) {
     req.flash("error", "Question not found.");
     return res.redirect("/question");
   }
+
   const assets = getCloudinaryAssets(question);
   for (const answer of question.answers || []) {
     assets.push(...getCloudinaryAssets(answer));
@@ -195,6 +196,14 @@ module.exports.deleteQuestionItsAssociates = async (req, res) => {
     await QuestionAnswer.deleteMany({ _id: { $in: question.answers } });
   }
   await Questions.findByIdAndDelete(id);
+
+  await clearCache([
+    "questions:index:*",
+    `qnotes:departments`,
+    `qnotes:dept:${question.department}:subj:${question.subject}`,
+    `qnotes:dept:${question.department}:subj:${question.subject}:questions`,
+  ]);
+
   req.flash(
     "success",
     "Question and it's related answer successfully deleted.",
@@ -235,17 +244,21 @@ module.exports.postUpdatedQuestion = async (req, res) => {
     session,
     tags,
   } = req.body;
+
   let question;
   try {
     question = await Questions.findById(id);
   } catch (error) {
-    await rollbackUploadedFiles(req, error);
+    return await rollbackUploadedFiles(req, error);
   }
   if (!question) {
     await cleanupUploadedFiles(req);
     req.flash("error", "Question not found.");
     throw new ExpressError(404, "Question not found.");
   }
+
+  const oldDepartmentId = question.department.toString();
+  const oldSubjectId = question.subject.toString();
 
   const newImages = getUploadedImages(req);
   const newPdf = getUploadedPdf(req);
@@ -268,11 +281,18 @@ module.exports.postUpdatedQuestion = async (req, res) => {
     question.subject = taxonomy.subject._id;
     question.year = year ? Number(year) : undefined;
     question.session = session;
-    if (tags && tags.trim() !== "") {
-      question.tags = tags.split(",").map((tag) => tag.trim());
+    if (typeof tags === "string" && tags.trim() !== "") {
+      question.tags = [
+        ...new Set(
+          tags
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter((tag) => tag !== ""),
+        ),
+      ];
     }
   } catch (error) {
-    await rollbackUploadedFiles(req, error);
+    return await rollbackUploadedFiles(req, error);
   }
   if (newImages) question.imageUrl = newImages;
   if (newPdf) question.fileUrl = newPdf;
@@ -280,11 +300,33 @@ module.exports.postUpdatedQuestion = async (req, res) => {
   try {
     await question.save();
   } catch (error) {
-    await rollbackUploadedFiles(req, error);
+    return await rollbackUploadedFiles(req, error);
   }
 
+  const newDepartmentId = question.department?.toString();
+  const newSubjectId = question.subject?.toString();
+
+  const keysToClear = new Set([
+    "questions:index:*",
+    "qnotes:departments",
+    `qnotes:dept:${newDepartmentId}:subj:${newSubjectId}`,
+    `qnotes:dept:${newDepartmentId}:subj:${newSubjectId}:questions`,
+    `question:detail:${id}`,
+  ]);
+
+  if (oldDepartmentId && oldSubjectId) {
+    keysToClear.add(`qnotes:dept:${oldDepartmentId}:subj:${oldSubjectId}`);
+    keysToClear.add(
+      `qnotes:dept:${oldDepartmentId}:subj:${oldSubjectId}:questions`,
+    );
+  }
+
+  await clearCache([...keysToClear]);
+
   try {
-    await deleteCloudinaryAssets(previousAssets);
+    if (previousAssets.length > 0) {
+      await deleteCloudinaryAssets(previousAssets);
+    }
   } catch (error) {
     console.error("Previous question file cleanup failed:", error);
     req.flash(
@@ -297,6 +339,6 @@ module.exports.postUpdatedQuestion = async (req, res) => {
     );
   }
   // Redirect the user back to the detailed single view page to confirm changes
-  req.flash("success", "Upgradradtion successfull");
+  req.flash("success", "Question updated successfully");
   res.redirect(`/question/${id}`);
 };

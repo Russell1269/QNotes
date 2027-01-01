@@ -7,7 +7,7 @@ const {
   handleUploadAndSizeCheck,
   uploadFilesToCloudinary,
   csrfProtection,
-  verifyCsrfToken
+  verifyCsrfToken,
 } = require("../utils/middleware");
 const wrapAsync = require("../utils/wrapAsync");
 const {
@@ -50,7 +50,7 @@ router
     uploadFilesToCloudinary,
     wrapAsync(editAnswer),
   )
-  .delete(isLoggedIn, isAuthor, wrapAsync(deleteAnswer));
+  .delete(isLoggedIn, isAuthor, verifyCsrfToken, wrapAsync(deleteAnswer));
 
 router.route("/:answerId/vote").post(isLoggedIn, wrapAsync(vote));
 
