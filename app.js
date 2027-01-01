@@ -110,39 +110,6 @@ app.use(passport.initialize());
 app.use(passport.session());
 app.use(csrfProtection);
 
-// app.use((req, res, next) => {
-//   if (!req.session.csrfToken) {
-//     req.session.csrfToken = crypto.randomBytes(32).toString("hex");
-//   }
-//   res.locals.csrfToken = req.session.csrfToken;
-
-//   if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-//     const suppliedToken =
-//       req.get("x-csrf-token") || req.body?.["_csrf"] || req.get("csrf-token");
-//     const origin = req.get("origin");
-//     const host = req.get("host");
-//     let sameOrigin = false;
-//     if (origin && host) {
-//       try {
-//         sameOrigin = new URL(origin).host === host;
-//       } catch (_) {
-//         sameOrigin = false;
-//       }
-//     }
-//     if (
-//       !sameOrigin &&
-//       (typeof suppliedToken !== "string" ||
-//         suppliedToken !== req.session.csrfToken)
-//     ) {
-//       return res.status(403).json({
-//         success: false,
-//         message: "Invalid CSRF token.",
-//       });
-//     }
-//   }
-//   next();
-// });
-
 //response and local variable
 app.use((req, res, next) => {
   res.locals.successMsg = req.flash("success");

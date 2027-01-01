@@ -21,6 +21,7 @@ const {
   getCloudinaryAssets,
   deleteCloudinaryAssets,
 } = require("../config/upload");
+const { getOrSetCache, clearCache } = require("../utils/cacheHelper");
 
 function assertObjectId(value, label) {
   if (!mongoose.isValidObjectId(value)) {
@@ -40,13 +41,27 @@ function legacyNamePattern(value) {
 }
 
 module.exports.listDepartments = async (req, res) => {
-  const departments = await Department.find({}).sort({ name: 1 }).lean();
-  res.render("UI_MAIN/Department/department", { departments });
+  const cacheKey = `qnotes:departments`;
+  const data = await getOrSetCache(cacheKey, 600, async () => {
+    return await Department.find({}).sort({ name: 1 }).lean();
+  });
+
+  res.render("UI_MAIN/Department/department", { departments: data });
 };
 
 module.exports.newDepartment = async (req, res) => {
+
   const existing = await findDepartmentByNameOrId(req.body.name);
   const department = existing || (await findOrCreateDepartment(req.body.name));
+
+  if(!existing) {
+    await clearCache([
+      `qnotes:departments`,
+      `qnotes:dept:${department._id}:subj:*`,
+      `qnotes:dept:${department._id}:subj:*:questions`,
+    ]);
+  }
+
   res.status(existing ? 200 : 201).json({
     success: true,
     message: existing
@@ -68,9 +83,14 @@ module.exports.subjectList = async (req, res) => {
     name: 1,
   });
 
+const cacheKey = `qnotes:dept:${department._id}:subj`;
+  const data = await getOrSetCache(cacheKey, 600, async () => {
+    return subjects;
+  });
+
   res.render("UI_MAIN/Subjects/subjects", {
     department,
-    subjects,
+    subjects: data,
   });
 };
 
@@ -96,13 +116,18 @@ module.exports.listOfSubjects = async (req, res, next) => {
 
   req.query.department = String(department._id);
   req.query.subject = String(subject._id);
-  let data = await Questions.find({
-    department: department._id,
-    subject: subject._id,
-  })
-    .populate("subject")
-    .populate("department")
-    .populate("owner");
+
+  const cacheKey = `qnotes:dept:${department._id}:subj:${subject._id}`;
+
+  let data = await getOrSetCache(cacheKey, 600, async () => {
+    return await Questions.find({
+      department: department._id,
+      subject: subject._id,
+    })
+      .populate("subject")
+      .populate("department")
+      .populate("owner");
+  });
 
   res.render("UI_MAIN/home.ejs", { questions: data });
 };
