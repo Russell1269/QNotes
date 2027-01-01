@@ -9,21 +9,6 @@ function toggleEditMode(answerId) {
   }
 }
 
-// function openReportModal(targetId, reportOnType) {
-//   document.getElementById("reportTargetId").value = targetId;
-//   document.getElementById("reportOnType").value = reportOnType;
-
-//   const reportModal = new bootstrap.Modal(
-//     document.getElementById("reportItemModal"),
-//   );
-//   reportModal.show();
-// }
-
-// document.querySelectorAll(".js-open-report-modal").forEach((button) => {
-//   button.addEventListener("click", () => {
-//     openReportModal(button.dataset.targetId, button.dataset.reportOn);
-//   });
-// });
 
 const reportModalE1 = document.getElementById("reportItemModal");
 
@@ -37,6 +22,14 @@ if (reportModalE1) {
     document.getElementById("reportOnType").value = reportOnType;
   });
 }
+
+document.querySelectorAll(".js-toggle-edit").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const answerId = btn.getAttribute("data-answer-id");
+    toggleEditMode(answerId);
+  });
+});
+
 
 //vote
 async function submitVote(questionId, answerId, voteType) {
