@@ -9,7 +9,6 @@ function toggleEditMode(answerId) {
   }
 }
 
-
 const reportModalE1 = document.getElementById("reportItemModal");
 
 if (reportModalE1) {
@@ -30,14 +29,106 @@ document.querySelectorAll(".js-toggle-edit").forEach((btn) => {
   });
 });
 
-
 //vote
+// async function submitVote(questionId, answerId, voteType) {
+//   try {
+//     const csrfToken = document
+//       .querySelector('meta[name="csrf-token"]')
+//       ?.getAttribute("content");
+//     // 1. Send the POST request to your backend route
+//     const response = await fetch(
+//       `/question/${questionId}/answer/${answerId}/vote`,
+//       {
+//         method: "POST",
+//         headers: {
+//           "Content-Type": "application/json",
+//           "X-CSRF-Token": csrfToken || "",
+//         },
+//         body: JSON.stringify({ voteType: voteType }), // Matches 'voteType' extracted in your backend
+//       },
+//     );
+
+//     // 2. Handle Authentication errors (if your isLoggedIn middleware intercepts)
+//     if (response.status === 401) {
+//       alert("Please log in to cast your vote!");
+//       return;
+//     }
+
+//     if (!response.ok) {
+//       throw new Error("Network response was not ok");
+//     }
+
+//     const data = await response.json();
+
+//     if (data.success) {
+//       // 3. Dynamically update text contents with response data
+//       document.getElementById(`vote-pct-${answerId}`).innerText =
+//         `${data.percentage}%`;
+//       document.getElementById(`vote-total-${answerId}`).innerText =
+//         data.totalVotes;
+
+//       // 4. Update button states/styles depending on what userVote is active
+//       const yesBtn = document.getElementById(`btn-yes-${answerId}`);
+//       const noBtn = document.getElementById(`btn-no-${answerId}`);
+
+//       if (data.userVote === "yes") {
+//         // Toggle Yes Active, Clear No
+//         yesBtn.classList.replace("btn-outline-success", "btn-success");
+//         noBtn.classList.replace("btn-danger", "btn-outline-danger");
+//       } else if (data.userVote === "no") {
+//         // Toggle No Active, Clear Yes
+//         noBtn.classList.replace("btn-outline-danger", "btn-danger");
+//         yesBtn.classList.replace("btn-success", "btn-outline-success");
+//       } else {
+//         // userVote is empty string '' (User un-toggled their vote entirely)
+//         yesBtn.classList.replace("btn-success", "btn-outline-success");
+//         noBtn.classList.replace("btn-danger", "btn-outline-danger");
+//       }
+//     } else {
+//       alert(data.message || "Could not save your vote.");
+//     }
+//   } catch (error) {
+//     console.error("Voting Error:", error);
+//     alert("Something went wrong while submitting your vote.");
+//   }
+// }
+
+//vote button click event listener
 async function submitVote(questionId, answerId, voteType) {
+  const yesBtn = document.getElementById(`btn-yes-${answerId}`);
+  const noBtn = document.getElementById(`btn-no-${answerId}`);
+  const pctEl = document.getElementById(`vote-pct-${answerId}`);
+  const totalEl = document.getElementById(`vote-total-${answerId}`);
+
+  const prevYesClass = yesBtn.className;
+  const prevNoClass = noBtn.className;
+  const prevPct = pctEl.innerText;
+  const prevTotal = totalEl.innerText;
+
+  const isYesActive = yesBtn.classList.contains("btn-success");
+  const isNoActive = noBtn.classList.contains("btn-danger");
+
+  if (voteType === "yes") {
+    if (isYesActive) {
+      yesBtn.classList.replace("btn-success", "btn-outline-success");
+    } else {
+      yesBtn.classList.replace("btn-outline-success", "btn-success");
+      noBtn.classList.replace("btn-danger", "btn-outline-danger");
+    }
+  } else if (voteType === "no") {
+    if (isNoActive) {
+      noBtn.classList.replace("btn-danger", "btn-outline-danger");
+    } else {
+      noBtn.classList.replace("btn-outline-danger", "btn-danger");
+      yesBtn.classList.replace("btn-success", "btn-outline-success");
+    }
+  }
+
   try {
     const csrfToken = document
       .querySelector('meta[name="csrf-token"]')
       ?.getAttribute("content");
-    // 1. Send the POST request to your backend route
+
     const response = await fetch(
       `/question/${questionId}/answer/${answerId}/vote`,
       {
@@ -46,14 +137,12 @@ async function submitVote(questionId, answerId, voteType) {
           "Content-Type": "application/json",
           "X-CSRF-Token": csrfToken || "",
         },
-        body: JSON.stringify({ voteType: voteType }), // Matches 'voteType' extracted in your backend
-      },
+        body: JSON.stringify({ voteType }),
+      }
     );
 
-    // 2. Handle Authentication errors (if your isLoggedIn middleware intercepts)
     if (response.status === 401) {
-      alert("Please log in to cast your vote!");
-      return;
+      throw new Error("UNAUTHORIZED");
     }
 
     if (!response.ok) {
@@ -63,37 +152,35 @@ async function submitVote(questionId, answerId, voteType) {
     const data = await response.json();
 
     if (data.success) {
-      // 3. Dynamically update text contents with response data
-      document.getElementById(`vote-pct-${answerId}`).innerText =
-        `${data.percentage}%`;
-      document.getElementById(`vote-total-${answerId}`).innerText =
-        data.totalVotes;
-
-      // 4. Update button states/styles depending on what userVote is active
-      const yesBtn = document.getElementById(`btn-yes-${answerId}`);
-      const noBtn = document.getElementById(`btn-no-${answerId}`);
-
-      if (data.userVote === "yes") {
-        // Toggle Yes Active, Clear No
-        yesBtn.classList.replace("btn-outline-success", "btn-success");
-        noBtn.classList.replace("btn-danger", "btn-outline-danger");
-      } else if (data.userVote === "no") {
-        // Toggle No Active, Clear Yes
-        noBtn.classList.replace("btn-outline-danger", "btn-danger");
-        yesBtn.classList.replace("btn-success", "btn-outline-success");
-      } else {
-        // userVote is empty string '' (User un-toggled their vote entirely)
-        yesBtn.classList.replace("btn-success", "btn-outline-success");
-        noBtn.classList.replace("btn-danger", "btn-outline-danger");
-      }
+      pctEl.innerText = `${data.percentage}%`;
+      totalEl.innerText = data.totalVotes;
     } else {
-      alert(data.message || "Could not save your vote.");
+      throw new Error(data.message || "Could not save your vote.");
     }
   } catch (error) {
-    console.error("Voting Error:", error);
-    alert("Something went wrong while submitting your vote.");
+    //rolloback to previous state if error occurs
+    yesBtn.className = prevYesClass;
+    noBtn.className = prevNoClass;
+    pctEl.innerText = prevPct;
+    totalEl.innerText = prevTotal;
+
+    if (error.message === "UNAUTHORIZED") {
+      alert("Please log in to cast your vote!");
+    } else {
+      console.error("Voting Error:", error);
+      alert("Something went wrong while submitting your vote.");
+    }
   }
 }
+
+
+document.querySelectorAll(".js-vote-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const { questionId, answerId, voteType } = btn.dataset;
+    await submitVote(questionId, answerId, voteType);
+    btn.disabled = false;
+  });
+});
 
 function changeMainImage(thumbnail) {
   const mainImg = document.getElementById("mainQuestionImage");
@@ -116,6 +203,13 @@ function changeMainImage(thumbnail) {
   });
 }
 
+document.querySelectorAll(".thumbnail-wrapper").forEach((wrapper) => {
+  wrapper.addEventListener("click", () => {
+    const img = wrapper.querySelector("img");
+    if (img) changeMainImage(img);
+  });
+});
+
 function changeAnsPreview(thumbElement, answerId) {
   const thumbnail = thumbElement && thumbElement.querySelector("img");
   const mainImage = document.getElementById(`mainAnsImg-${answerId}`);
@@ -137,6 +231,13 @@ function changeAnsPreview(thumbElement, answerId) {
     wrapper.setAttribute("aria-pressed", String(isActive));
   });
 }
+
+document.querySelectorAll(".answer-thumbnail").forEach((wrapper) => {
+  wrapper.addEventListener("click", () => {
+    const answerId = wrapper.getAttribute("data-answer-id");
+    changeAnsPreview(wrapper, answerId);
+  });
+})
 
 const documentFileInput = document.getElementById("fileUrl");
 if (documentFileInput) {
