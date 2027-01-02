@@ -263,3 +263,21 @@ function validateSize(event, maxMB) {
     }
   }
 }
+
+// window.addEventListener("DOMContentLoaded", async () => {
+//   try {
+//     // আপনার রাউটারটি যে প্রিফিক্সে মাউন্ট করা আছে সেটি দিন (যেমন: /ai-history বা /ai/ai-history)
+//     const res = await fetch("/ai/ai-history"); 
+//     const data = await res.json();
+
+//     if (data.success && data.messages.length > 0) {
+//       data.messages.forEach((msg) => {
+//         // আপনার চ্যাট বক্সে মেসেজ দেখানোর ফাংশনটি এখানে কল করুন
+//         // msg.role === 'user' হলে ইউজার মেসেজ, 'model' হলে AI মেসেজ
+//         appendMessageToUI(msg.role, msg.text);
+//       });
+//     }
+//   } catch (error) {
+//     console.error("Error loading chat history:", error);
+//   }
+// });
