@@ -40,6 +40,19 @@ module.exports.validateQuestionAnswer = (req, res, next) => {
 
 module.exports.isLoggedIn = (req, res, next) => {
   if (!req.isAuthenticated()) {
+    const isApiOrFetch =
+      req.xhr ||
+      req.originalUrl.startsWith("/ai/ai-history") ||
+      req.originalUrl.startsWith("/api/") ||
+      req.headers.accept?.includes("application/json");
+
+    if (isApiOrFetch) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in to continue.",
+      });
+    }
+
     if (req.method === "GET") {
       req.session.redirectUrl = req.originalUrl;
     }
@@ -56,6 +69,7 @@ module.exports.isLoggedIn = (req, res, next) => {
 module.exports.saveRedirectUrl = (req, res, next) => {
   if (req.session.redirectUrl) {
     res.locals.redirectUrl = req.session.redirectUrl;
+    delete req.session.redirectUrl;
   }
   next();
 };
@@ -223,9 +237,7 @@ module.exports.verifyCsrfToken = (req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
 
   const suppliedToken =
-    req.get("x-csrf-token") ||
-    req.body?.["_csrf"] ||
-    req.query?._csrf;
+    req.get("x-csrf-token") || req.body?.["_csrf"] || req.query?._csrf;
   const origin = req.get("origin");
   const host = req.get("host");
   let sameOrigin = false;
@@ -247,7 +259,7 @@ module.exports.verifyCsrfToken = (req, res, next) => {
     });
   }
 
-  if(req.body && req.body._csrf) {
+  if (req.body && req.body._csrf) {
     delete req.body._csrf;
   }
   next();

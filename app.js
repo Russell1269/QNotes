@@ -156,6 +156,8 @@ app.get("/terms-and-conditions", (req, res) => {
   res.render("UI_MAIN/termsAndConditions");
 });
 
+
+
 app.all(/(.*)/, (req, res, next) => {
   next(new ExpressError(404, "Page not found"));
 });
